@@ -50,11 +50,26 @@ internal fun List<LlmMessage>.withRevisionSource(source: RevisionSource?): List<
 }
 
 internal fun SessionTurnRequest.checkModelSelection(live: List<LlmProviderConfig>) {
-    val config = live.singleOrNull { it.id == settings.providerConfigId && it.isEnabled }
-    check(config != null && config == providerConfigs.singleOrNull { it.id == config.id } &&
+    val config = live.singleOrNull { it.id == settings.providerConfigId }
+    check(config != null && config.isEnabled && config == providerConfigs.singleOrNull { it.id == config.id } &&
         listOf(config).availableModelOptions().any { it.modelId == settings.modelId }) {
         "模型配置已更改，请重新选择"
     }
+}
+
+internal fun SessionTurnRequest.acceptBranch(
+    live: List<LlmProviderConfig>,
+    payloadBytes: Long,
+    applyBranch: () -> Boolean,
+) {
+    checkModelSelection(live)
+    revision?.let { frozen ->
+        check(payloadBytes in 0L..frozen.inputLimit.toLong()) { "请求超出当前模型预算，未发送" }
+        val candidate = ChatSession(sessionId, "", "", messages = requestMessages,
+            selectedModelKey = frozen.selectedModelKey)
+        requireRevisionBaseline(candidate)
+    }
+    check(applyBranch()) { "会话已变化，请重试" }
 }
 
 internal fun RevisionSource.acceptsRevision(sourceId: String, instruction: String, candidate: String): Boolean {

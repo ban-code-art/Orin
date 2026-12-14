@@ -669,7 +669,7 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
         if (requiresReload(session)) return
         val last = messages.last()
         val candidate = session.copy(
-            messages = messages, messageCount = messages.size,
+            messages = syncActiveBranches(messages), messageCount = messages.size,
             lastMessageAtMillis = last.createdAtMillis, preview = last.text.take(120),
         )
         val request = prepareTurn(candidate, state) ?: return

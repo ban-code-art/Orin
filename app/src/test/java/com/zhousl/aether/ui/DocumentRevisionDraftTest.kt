@@ -22,7 +22,8 @@ class DocumentRevisionDraftTest {
     private val history = listOf(first, user, second)
 
     @Test fun secondCardUsesItsOwnMessageAndRemovingTagKeepsInput() {
-        val state = AetherUiState(currentSessionId = "S", draftInput = "draft")
+        val file = ChatAttachment("a", "content://test/a", "a.md", "text/markdown", 42L, AttachmentKind.File)
+        val state = AetherUiState(currentSessionId = "S", draftInput = "draft", draftAttachments = listOf(file))
         val selected = state.withRevision("m1", card("D", 1, "pine"))
         assertEquals(ref, selected.draftRevision)
         assertEquals(state.copy(draftSelectedModelKey = "next"),
@@ -50,5 +51,24 @@ class DocumentRevisionDraftTest {
             resolveDocumentRevision("S", history, ref.copy(messageId = "m2", version = 2), 1))
         assertEquals(RevisionDecision.InvalidCounter,
             resolveDocumentRevision("S", history + second.copy(summaryOnly = true), ref))
+    }
+
+    @Test fun failedReplayCanRestoreEitherIndependentConversationAfterReload() {
+        val sessions = listOf("S", "T").map { id ->
+            val original = listOf(first, user.copy(revisionRef = ref.copy(sessionId = id)), second,
+                ChatMessage("tail", MessageAuthor.User, "later-$id"))
+            val replay = replayBranch(original, 1, "retry-$id")!!
+            val failed = ChatMessage("error", MessageAuthor.Agent, "offline", isIncomplete = true)
+            ChatSession(id, id, "", messages = syncActiveBranches(replay + failed))
+        }
+        val saved = com.zhousl.aether.data.serializeChatSessions(sessions)
+        val reopened = com.zhousl.aether.data.parseChatSessions(saved)
+        assertEquals(2, reopened.size)
+        for (session in reopened) {
+            val restored = switchMessageBranch(session.messages, "retry-${session.id}", -1)!!
+            assertEquals(listOf("m1", "u", "m2", "tail"), restored.map { it.id })
+            assertEquals("later-${session.id}", restored.last().text)
+            assertEquals(ref.copy(sessionId = session.id), restored[1].revisionRef)
+        }
     }
 }

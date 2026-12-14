@@ -6,6 +6,7 @@ import com.zhousl.aether.llm.NativeBuiltInTools
 import com.zhousl.aether.llm.NativeToolCall
 import com.zhousl.aether.ui.ChatMessage
 import com.zhousl.aether.ui.ChatSession
+import com.zhousl.aether.ui.MessageAuthor
 import com.zhousl.aether.ui.RichWidget
 import com.zhousl.aether.ui.syncActiveBranches
 import java.util.UUID
@@ -63,17 +64,27 @@ internal fun RevisionTurn.writeCandidate(
 
 internal class RevisionDifference(val userDetail: String) : Exception("正文超出允许的修改范围")
 
+internal fun SessionTurnRequest.requireRevisionCheckpoint(session: ChatSession, result: ChatMessage) {
+    val pending = session.messages.lastOrNull()
+    check(pending != null && pending.isIncomplete && pending.author == MessageAuthor.Agent &&
+        pending.id == result.id && pending.providerPayloadJson == result.providerPayloadJson) {
+        "修订记录已变化，请重新打开会话"
+    }
+    // The selected branch also contains the pending reply. Remove it from both views.
+    val history = syncActiveBranches(session.messages.dropLast(1))
+    requireRevisionBaseline(session.copy(messages = history, messageCount = history.size))
+}
+
 /** The incomplete checkpoint and the final answer always share one result ID. */
 internal fun ChatSession.withRevisionResult(request: SessionTurnRequest, result: ChatMessage): ChatSession {
-    val existing = messages.lastOrNull()?.takeIf { it.id == result.id }
-    val history = if (existing == null) messages else messages.dropLast(1)
-    check(id == request.sessionId && selectedModelKey == request.revision?.selectedModelKey)
-    check(history.map { it.id } == request.requestMessages.map { it.id })
-    if (existing == null) {
+    check(result.author == MessageAuthor.Agent && result.id.isNotBlank())
+    val history = if (result.isIncomplete) {
+        check(messages.none { it.id == result.id })
         request.requireRevisionBaseline(this)
-        check(result.isIncomplete)
+        messages
     } else {
-        check(existing.isIncomplete && existing.providerPayloadJson == result.providerPayloadJson)
+        request.requireRevisionCheckpoint(this, result)
+        messages.dropLast(1)
     }
     val next = syncActiveBranches(history + result)
     return copy(messages = next, messageCount = next.size,

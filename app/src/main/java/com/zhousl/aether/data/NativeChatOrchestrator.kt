@@ -397,10 +397,15 @@ class NativeChatOrchestrator(
                     var hopStreamedUsage: LlmTokenUsage? = null
                     var needsHopSeparator = textBuilder.isNotEmpty() && !textBuilder.endsWith("\n")
                     val allowToolsThisHop = hop < maxToolHops && builtInTools.isNotEmpty() && checkpoint == null
-                    if (revision != null) {
-                        if (accepted) request.checkModelSelection(settingsRepository.providerConfigs.first())
-                        if (accepted && checkpoint == null) request.requireRevisionBaseline(currentSession(sessionId))
-                        val bytes = conversationMessages.sumOf { msg ->
+                    val payloadBytes = if (revision != null) {
+                        if (accepted) {
+                            request.checkModelSelection(settingsRepository.providerConfigs.first())
+                            val current = currentSession(sessionId)
+                            val pending = checkpoint
+                            if (pending == null) request.requireRevisionBaseline(current)
+                            else request.requireRevisionCheckpoint(current, pending)
+                        }
+                        conversationMessages.sumOf { msg ->
                             msg.contentParts.sumOf { part ->
                                 when (part) {
                                     is LlmTextPart -> part.text.toByteArray().size.toLong()
@@ -408,13 +413,14 @@ class NativeChatOrchestrator(
                                 }
                             } + (msg.providerPayload?.toString()?.toByteArray()?.size ?: 0)
                         } + systemPrompt.toByteArray().size + builtInTools.sumOf { it.toString().toByteArray().size }
-                        check(bytes <= revision.inputLimit) { "请求超出当前模型预算，未发送" }
-                    }
+                    } else 0L
                     if (!accepted) {
                         currentCoroutineContext().ensureActive()
-                        request.checkModelSelection(settingsRepository.providerConfigs.first())
-                        check(beforeDispatch?.invoke() == true) { "会话已变化，请重试" }
+                        request.acceptBranch(settingsRepository.providerConfigs.first(), payloadBytes,
+                            checkNotNull(beforeDispatch))
                         accepted = true
+                    } else if (revision != null) {
+                        check(payloadBytes <= revision.inputLimit) { "请求超出当前模型预算，未发送" }
                     }
                     val completion = llmClient.complete(
                         request = NativeLlmRequest(
@@ -597,7 +603,11 @@ class NativeChatOrchestrator(
                 )
 
                 if (revision == null) appendAssistantMessage(sessionId, assistantMessage)
-                else persistRevision(request, assistantMessage)
+                else {
+                    currentCoroutineContext().ensureActive()
+                    request.checkModelSelection(settingsRepository.providerConfigs.first())
+                    persistRevision(request, assistantMessage)
+                }
                 _events.tryEmit(SessionTurnEvent(sessionId, SessionTurnOutcome.Success))
 
                 maybeGenerateSessionTitle(
