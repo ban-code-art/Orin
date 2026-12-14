@@ -1,25 +1,18 @@
 package com.zhousl.aether.ui
 
-import com.zhousl.aether.data.ActiveSkillContext
-import com.zhousl.aether.data.AgentModeAuthorizationState
-import com.zhousl.aether.data.AgentModeDisplayState
+import com.zhousl.aether.document.RevisionRef
 import com.zhousl.aether.data.AppSettings
 import com.zhousl.aether.data.AppUpdateRelease
 import com.zhousl.aether.data.ChatUsageStatisticsSnapshot
-import com.zhousl.aether.data.InstalledSkill
 import com.zhousl.aether.data.LlmProviderConfig
-import com.zhousl.aether.data.McpServerConfig
-import com.zhousl.aether.data.InstalledPiExtension
-import com.zhousl.aether.data.PiExtensionCatalogEntry
-import com.zhousl.aether.data.PiPackageDetails
-import com.zhousl.aether.data.RootSetupState
-import com.zhousl.aether.data.ScheduledTask
+import com.zhousl.aether.data.ModelCatalogInfo
+import com.zhousl.aether.data.ModelsDevModelLimits
+import com.zhousl.aether.data.PersonaAndMemoryPreferences
 import com.zhousl.aether.data.SessionExecutionState
-import com.zhousl.aether.data.pi.PiCoreSetupState
-import com.zhousl.aether.data.pi.PiProviderAuthState
-import com.zhousl.aether.runtime.AlpineSetupProgress
-import com.zhousl.aether.runtime.LocalRuntimeSetupState
-import com.zhousl.aether.termux.TermuxSetupState
+import com.zhousl.aether.media.MediaGenerationSettings
+import com.zhousl.aether.memory.MemoryItemEntity
+import com.zhousl.aether.memory.UserProfileSectionEntity
+import com.zhousl.aether.web.WebSearchSettings
 
 internal const val DraftSessionId = "draft"
 
@@ -32,11 +25,7 @@ enum class AppScreen {
 enum class OnboardingStep {
     Landing,
     ProviderSetup,
-    TermuxSetup,
-    LocalRuntimeChoice,
-    AlpineSetup,
 }
-
 
 enum class MessageAuthor {
     User,
@@ -185,22 +174,18 @@ sealed interface AssistantResponseBlock {
     ) : AssistantResponseBlock
 }
 
-internal fun List<AssistantResponseBlock>.sanitizedForReasoningOff(): List<AssistantResponseBlock> {
-    val workBlocks = flatMap { block ->
+internal fun List<AssistantResponseBlock>.sanitizedForReasoningOff(): List<AssistantResponseBlock> =
+    flatMap { block ->
         when (block) {
             is AssistantResponseBlock.Text -> listOf(block)
             is AssistantResponseBlock.Reasoning -> block.trace.toolInvocations
                 .takeIf { it.isNotEmpty() }
-                ?.let { tools ->
-                    listOf(AssistantResponseBlock.ToolGroup(block.id, tools))
-                }
+                ?.let { tools -> listOf(AssistantResponseBlock.ToolGroup(block.id, tools)) }
                 .orEmpty()
             is AssistantResponseBlock.Status,
             is AssistantResponseBlock.ToolGroup -> listOf(block)
         }
     }
-    return workBlocks
-}
 
 internal fun List<AssistantResponseBlock>.withAssistantFinalTextFallback(
     finalText: String,
@@ -226,6 +211,9 @@ data class ChatMessage(
     val statusText: String = "",
     val statusDetail: String = "",
     val providerPayloadJson: String = "",
+    val revisionRef: RevisionRef? = null,
+    val revisionRefInvalid: Boolean = false,
+    val summaryOnly: Boolean = false,
     val displayKind: MessageDisplayKind = MessageDisplayKind.Standard,
     val usageStatistics: ChatUsageStatistics? = null,
 )
@@ -239,7 +227,6 @@ data class ChatSession(
     val messageCount: Int = messages.size,
     val lastMessageAtMillis: Long? = messages.maxOfOrNull { it.createdAtMillis },
     val selectedSkillIds: List<String> = emptyList(),
-    val activeSkills: List<ActiveSkillContext> = emptyList(),
     val activeMcpServerIds: List<String> = emptyList(),
     val agentModeEnabled: Boolean = false,
     val chromeEnabled: Boolean = false,
@@ -265,16 +252,18 @@ data class AetherUiState(
     val usageStatisticsSnapshots: List<ChatUsageStatisticsSnapshot> = emptyList(),
     val currentSessionId: String = DraftSessionId,
     val draftInput: String = "",
+    val draftRevision: RevisionRef? = null,
     val draftAttachments: List<ChatAttachment> = emptyList(),
     val draftSelectedModelKey: String = "",
-    val draftSelectedSkillIds: List<String> = emptyList(),
-    val draftSelectedMcpServerIds: List<String> = emptyList(),
-    val draftAgentModeEnabled: Boolean = false,
-    val draftChromeEnabled: Boolean = false,
-    val draftWorkspaceId: String? = null,
     val editingSessionId: String? = null,
     val editingMessageId: String? = null,
     val settings: AppSettings = AppSettings(),
+    val personaPrefs: PersonaAndMemoryPreferences = PersonaAndMemoryPreferences(),
+    val webSearchSettings: WebSearchSettings = WebSearchSettings(),
+    val webSearchEnabledForChat: Boolean = false,
+    val mediaGenerationSettings: MediaGenerationSettings = MediaGenerationSettings(),
+    val profileSections: List<UserProfileSectionEntity> = emptyList(),
+    val memoryItems: List<MemoryItemEntity> = emptyList(),
     val isSending: Boolean = false,
     val pendingResponseSessionId: String? = null,
     val pendingToolInvocations: List<ChatToolInvocation> = emptyList(),
@@ -282,52 +271,15 @@ data class AetherUiState(
     val pendingAssistantText: String = "",
     val pendingStatusText: String = "",
     val pendingStatusDetail: String = "",
-    val compactingSessionId: String? = null,
     val sessionExecutionStates: Map<String, SessionExecutionState> = emptyMap(),
     val unviewedCompletedSessionIds: Set<String> = emptySet(),
-    val termuxSetupState: TermuxSetupState = TermuxSetupState(),
-    val alpineSetupState: LocalRuntimeSetupState = LocalRuntimeSetupState(
-        runtimeId = com.zhousl.aether.data.LocalRuntimeId.Alpine,
-    ),
-    val alpinePackageInstallProgress: Map<String, AlpineSetupProgress> = emptyMap(),
-    val developerTermuxReadyOverride: Boolean? = null,
-    val rootSetupState: RootSetupState = RootSetupState(),
-    val installedSkills: List<InstalledSkill> = emptyList(),
-    val installedPiExtensions: List<InstalledPiExtension> = emptyList(),
-    val hasLoadedInstalledPiExtensions: Boolean = false,
-    val piExtensionCatalog: List<PiExtensionCatalogEntry> = emptyList(),
-    val isLoadingPiExtensions: Boolean = false,
-    val isLoadingPiExtensionCatalog: Boolean = false,
-    val piExtensionCatalogError: String = "",
-    val piExtensionInstalledError: String = "",
-    val piExtensionOperationSource: String = "",
-    val piExtensionOperationLabel: String = "",
-    val piExtensionOperationKind: String = "",
-    val piExtensionOperationPhase: String = "",
-    val selectedPiPackageDetails: PiPackageDetails? = null,
-    val selectedPiPackageSource: String = "",
-    val isLoadingPiPackageDetails: Boolean = false,
-    val piPackageDetailsError: String = "",
-    val mcpServers: List<McpServerConfig> = emptyList(),
-    val scheduledTasks: List<ScheduledTask> = emptyList(),
     val providerConfigs: List<LlmProviderConfig> = emptyList(),
-    val modelCatalogInfo: Map<String, com.zhousl.aether.data.ModelCatalogInfo> = emptyMap(),
+    val modelCatalogInfo: Map<String, ModelCatalogInfo> = emptyMap(),
     val thinkingLevelsByProviderModel: Map<String, List<String>> = emptyMap(),
     val thinkingLevelClampsByProviderModel: Map<String, Map<String, String>> = emptyMap(),
     val reasoningModels: Set<String> = emptySet(),
-    val modelLimitsByProviderModel: Map<String, com.zhousl.aether.data.ModelsDevModelLimits> = emptyMap(),
+    val modelLimitsByProviderModel: Map<String, ModelsDevModelLimits> = emptyMap(),
     val isFetchingModels: Boolean = false,
-    val providerAuthState: PiProviderAuthState = PiProviderAuthState(),
-    val piCoreSetupState: PiCoreSetupState = PiCoreSetupState(),
-    val developerAlpineSetupPreviewState: PiCoreSetupState? = null,
     val showStarterPromptHint: Boolean = false,
-    val awaitingFollowUpTour: Boolean = false,
-    val showFollowUpTourCard: Boolean = false,
-    val agentModeDisplayState: AgentModeDisplayState = AgentModeDisplayState(),
-    val chromeDisplayState: AgentModeDisplayState = AgentModeDisplayState(),
-    val agentModeAuthorizationState: AgentModeAuthorizationState = AgentModeAuthorizationState(),
-    val showPhoneUsePermissionDialog: Boolean = false,
-    val virtualDisplayAuthorizationState: AgentModeAuthorizationState = AgentModeAuthorizationState(),
-    val isAuthorizingVirtualDisplay: Boolean = false,
     val appUpdate: AppUpdateUiState = AppUpdateUiState(),
 )

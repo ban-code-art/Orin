@@ -385,9 +385,9 @@ private fun timelinePositionForIndex(
 }
 
 private fun compactTimelineBarWidth(distance: Float): Float = when {
-    distance < 1f -> 31f - 8f * distance
-    distance < 2f -> 23f - 5f * (distance - 1f)
-    else -> (18f - 3f * (distance - 2f)).coerceAtLeast(12f)
+    distance < 1f -> 18f - 4f * distance
+    distance < 2f -> 14f - 3f * (distance - 1f)
+    else -> (11f - 2f * (distance - 2f)).coerceAtLeast(8f)
 }
 
 private fun navigationTimelineBarWidth(distance: Float): Float = when {
@@ -397,13 +397,13 @@ private fun navigationTimelineBarWidth(distance: Float): Float = when {
 }
 
 private fun compactTimelineBarColor(distance: Float): Color {
-    if (distance < 0.5f) return Color(0xFF777777)
+    if (distance < 0.5f) return Color(0xFF8F8F8F).copy(alpha = 0.42f)
     val alpha = when (floor(distance).toInt()) {
-        0, 1 -> 0.52f
-        2 -> 0.36f
-        else -> 0.24f
+        0, 1 -> 0.28f
+        2 -> 0.18f
+        else -> 0.12f
     }
-    return Color(0xFFB8B8B8).copy(alpha = alpha)
+    return Color(0xFF8F8F8F).copy(alpha = alpha)
 }
 
 private fun navigationTimelineBarColor(distance: Float, isDarkTheme: Boolean): Color {

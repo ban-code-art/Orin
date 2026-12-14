@@ -1,10 +1,14 @@
 package com.zhousl.aether.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,36 +21,30 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zhousl.aether.platform.LocalReduceMotion
+import com.zhousl.aether.ui.theme.AetherHairline
 import com.zhousl.aether.ui.theme.AetherOnSurface
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
-import com.zhousl.aether.platform.LocalReduceMotion
 import com.zhousl.aether.ui.theme.AetherSurface
 
-private val ConversationControlShadow = Color(0x14000000)
 private val ConversationControlHalo = Color(0x18000000)
 private val ConversationMotionEasing = CubicBezierEasing(0.22f, 0.84f, 0.18f, 1f)
 
@@ -60,47 +58,41 @@ fun AetherConversationTopBarFrame(
     modifier: Modifier = Modifier,
     trailingIcon: ImageVector = LucideIcons.SquarePen,
     trailingDescription: String = newChatDescription,
-    menuIcon: ImageVector = Icons.Rounded.Menu,
+    menuIcon: ImageVector = LucideIcons.MenuTwoLines,
     showTrailingAction: Boolean = true,
+    extraTrailingAction: (@Composable () -> Unit)? = null,
     centerContent: @Composable BoxScope.() -> Unit,
 ) {
-    val reduceMotion = LocalReduceMotion.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 15.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showMenu) {
-            HeaderCircleButton(
+            AetherCircleButton(
                 icon = menuIcon,
                 contentDescription = menuDescription,
                 onClick = onMenu,
-                size = 38.dp,
-                iconSize = 19.dp,
-                containerColor = AetherSurface.copy(alpha = 0.96f),
             )
+            Spacer(modifier = Modifier.width(8.dp))
         }
         Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(
-                    start = if (showMenu) 12.dp else 5.dp,
-                    end = 12.dp,
-                ),
+                .padding(end = 8.dp),
+            contentAlignment = Alignment.CenterStart,
             content = centerContent,
         )
         LocalShowcaseControls.current?.let { ShowcasePlaybackButton(it) }
         if (showTrailingAction) {
-            HeaderCircleButton(
+            AetherCircleButton(
                 icon = trailingIcon,
                 contentDescription = trailingDescription,
                 onClick = onNewChat,
-                size = 38.dp,
-                iconSize = 19.dp,
-                containerColor = AetherSurface.copy(alpha = 0.96f),
             )
         }
+        extraTrailingAction?.invoke()
     }
 }
 
@@ -147,66 +139,50 @@ fun AetherConversationEmptyState(
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val titleOffset by animateDpAsState(
-        targetValue = if (inputFocused) (-34).dp else (-24).dp,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 260, easing = ConversationMotionEasing),
-        label = "empty_state_title_offset",
-    )
-    Column(
+    // ChatGPT-style ultra-clean blank canvas at rest; subtle monochrome starter chips fade in when input is focused.
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 26.dp)
-            .offset(y = titleOffset),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .padding(bottom = 14.dp),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Text(
-            text = welcomeLabel,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 24.sp,
-                lineHeight = 30.sp,
-            ),
-            color = AetherOnSurface,
-        )
-        Spacer(modifier = Modifier.height(26.dp))
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        AnimatedVisibility(
+            visible = inputFocused,
+            enter = fadeIn(tween(durationMillis = if (reduceMotion) 0 else 200, easing = ConversationMotionEasing)),
+            exit = fadeOut(tween(durationMillis = if (reduceMotion) 0 else 140, easing = ConversationMotionEasing)),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ConversationStarterChip(
-                    icon = Icons.Rounded.Image,
-                    label = analyzeImageLabel,
-                    iconTint = Color(0xFF38A961),
-                    onClick = {
-                        onStarterPromptSelected("Analyze this image and describe the important details.")
-                    },
-                )
-                ConversationStarterChip(
-                    icon = Icons.Rounded.Terminal,
-                    label = codeLabel,
-                    iconTint = Color(0xFF7D70DD),
-                    onClick = { onStarterPromptSelected("Help me write or debug this code: ") },
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ConversationStarterChip(
-                    icon = Icons.Rounded.AutoAwesome,
-                    label = helpWriteLabel,
-                    iconTint = Color(0xFFE48AAE),
-                    onClick = {
-                        onStarterPromptSelected("Help me write a clear, polished message about ")
-                    },
-                )
-                ConversationStarterChip(
-                    icon = Icons.Rounded.AttachFile,
-                    label = summarizeFileLabel,
-                    iconTint = Color(0xFF66C7D4),
-                    onClick = {
-                        onStarterPromptSelected("Summarize this file and list the key points.")
-                    },
-                )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ConversationStarterChip(
+                        icon = LucideIcons.ImagePlus,
+                        label = analyzeImageLabel,
+                        onClick = { onStarterPromptSelected("帮我画一张：") },
+                    )
+                    ConversationStarterChip(
+                        icon = LucideIcons.Pencil,
+                        label = helpWriteLabel,
+                        onClick = { onStarterPromptSelected("帮我写一篇清晰精炼的") },
+                    )
+                    ConversationStarterChip(
+                        icon = LucideIcons.Code,
+                        label = codeLabel,
+                        onClick = { onStarterPromptSelected("帮我编写或排查一段代码：") },
+                    )
+                    ConversationStarterChip(
+                        icon = LucideIcons.FileText,
+                        label = summarizeFileLabel,
+                        onClick = { onStarterPromptSelected("请帮我总结以下内容并提炼核心要点：") },
+                    )
+                }
             }
         }
     }
@@ -216,34 +192,33 @@ fun AetherConversationEmptyState(
 private fun ConversationStarterChip(
     icon: ImageVector,
     label: String,
-    iconTint: Color,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
-            .shadow(
-                6.dp,
-                RoundedCornerShape(999.dp),
-                ambientColor = ConversationControlShadow,
-                spotColor = ConversationControlShadow,
-            )
+            .height(36.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(AetherSurface.copy(alpha = 0.98f))
+            .background(AetherSurface)
+            .border(0.5.dp, AetherHairline, RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(19.dp),
+            tint = AetherOnSurfaceVariant,
+            modifier = Modifier.size(16.dp),
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Normal,
+                fontSize = 14.sp,
+            ),
             color = AetherOnSurfaceVariant,
+            maxLines = 1,
         )
     }
 }

@@ -1,5 +1,7 @@
 package com.zhousl.aether.ui
 
+import android.widget.Toast
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -81,23 +83,34 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -169,31 +182,35 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.graphics.PathParser
 import com.zhousl.aether.R
-import com.zhousl.aether.data.InstalledSkill
-import com.zhousl.aether.data.CreateExtensionSkillId
 import com.zhousl.aether.data.AppLanguage
-import com.zhousl.aether.data.AgentModeDisplayState
-import com.zhousl.aether.data.AlpineChromeViewerUrl
-import com.zhousl.aether.data.McpServerConfig
-import com.zhousl.aether.data.McpTransportConfig
 import com.zhousl.aether.data.ModelCatalogInfo
+import com.zhousl.aether.data.PendingMediaGeneration
 import com.zhousl.aether.data.PendingSessionInput
 import com.zhousl.aether.data.ProviderModelOption
 import com.zhousl.aether.data.SessionExecutionState
 import com.zhousl.aether.data.SessionFollowUpMode
-import com.zhousl.aether.data.quickActionLabel
 import com.zhousl.aether.data.thinkingCatalogKey
-import com.zhousl.aether.termux.TermuxSetupState
-import com.zhousl.aether.platform.PlatformWebView
+import com.zhousl.aether.ui.theme.AetherAccent
+import com.zhousl.aether.ui.theme.AetherAccentContainer
 import com.zhousl.aether.ui.theme.AetherBackground
 import com.zhousl.aether.ui.theme.AetherBackgroundGradientTop
+import com.zhousl.aether.ui.theme.AetherChevron
+import com.zhousl.aether.ui.theme.AetherDivider
+import com.zhousl.aether.ui.theme.AetherFloatingControlBorder
+import com.zhousl.aether.ui.theme.AetherHairline
+import com.zhousl.aether.ui.theme.AetherMessageBubble
+import com.zhousl.aether.ui.theme.AetherOnPrimary
 import com.zhousl.aether.ui.theme.AetherOnSurface
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
+import com.zhousl.aether.ui.theme.AetherOutlineSoft
+import com.zhousl.aether.ui.theme.AetherPlaceholder
 import com.zhousl.aether.ui.theme.AetherPrimary
 import com.zhousl.aether.ui.theme.AetherScrim
+import com.zhousl.aether.ui.theme.AetherShadowColor
 import com.zhousl.aether.ui.theme.AetherSurface
 import com.zhousl.aether.ui.theme.AetherSurfaceHigh
 import com.zhousl.aether.ui.theme.AetherSurfaceHigher
+import com.zhousl.aether.ui.theme.AetherTextTertiary
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -227,9 +244,9 @@ private sealed interface ConversationListItem {
     }
 }
 
-private val ConversationTopFadeHeight = 42.dp
+private val ConversationTopFadeHeight = 16.dp
 private val ComposerCardShape = RoundedCornerShape(26.dp)
-private val ComposerFocusedCardShape = RoundedCornerShape(28.dp)
+private val ComposerFocusedCardShape = RoundedCornerShape(24.dp)
 private val ComposerPlusMenuMaxHeight = 372.dp
 private const val ComposerPopupActionDelayMillis = 240L
 private const val MinimumWallClockMillis = 946_684_800_000L
@@ -291,19 +308,24 @@ internal fun hasVisibleReasoningStatus(trace: ReasoningTrace): Boolean =
 
 private fun topOverlayBodyGradient(): Brush = Brush.verticalGradient(
     colorStops = arrayOf(
-        0.0f to AetherBackground.copy(alpha = 0.98f),
-        0.28f to AetherBackground.copy(alpha = 0.92f),
-        0.58f to AetherBackground.copy(alpha = 0.52f),
-        0.82f to AetherBackground.copy(alpha = 0.18f),
-        1.0f to Color.Transparent,
+        0.0f to AetherBackground,
+        1.0f to AetherBackground,
     )
 )
 
 private fun topOverlayTailGradient(): Brush = Brush.verticalGradient(
     colorStops = arrayOf(
-        0.0f to AetherBackground.copy(alpha = 0.10f),
-        0.42f to AetherBackground.copy(alpha = 0.04f),
+        0.0f to AetherBackground,
+        0.45f to AetherBackground.copy(alpha = 0.65f),
         1.0f to Color.Transparent,
+    )
+)
+
+private fun bottomComposerBackdropGradient(): Brush = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color.Transparent,
+        0.45f to AetherBackground.copy(alpha = 0.78f),
+        1.0f to AetherBackground,
     )
 )
 
@@ -312,15 +334,16 @@ private fun topOverlayTailGradient(): Brush = Brush.verticalGradient(
 fun ConversationScreen(
     conversationStateKey: String,
     messages: List<ChatMessage>,
-    workspaceDirectory: String,
+    workspaceDirectory: String = "",
     pendingToolInvocations: List<ChatToolInvocation>,
     pendingToolInvocationStateKey: String,
     pendingResponseBlocks: List<AssistantResponseBlock>,
     pendingAssistantText: String,
     pendingStatusText: String,
     pendingStatusDetail: String,
+    pendingMediaGeneration: PendingMediaGeneration? = null,
     activeTurnStartedAtMillis: Long?,
-    isCompacting: Boolean,
+    isCompacting: Boolean = false,
     pendingInputs: List<PendingSessionInput>,
     inputValue: String,
     draftAttachments: List<ChatAttachment>,
@@ -330,58 +353,41 @@ fun ConversationScreen(
     reasoningEffort: String,
     thinkingLevelsByProviderModel: Map<String, List<String>>,
     thinkingLevelClampsByProviderModel: Map<String, Map<String, String>>,
-    availableSkills: List<InstalledSkill>,
-    availableMcpServers: List<McpServerConfig>,
-    selectedSkillIds: List<String>,
-    selectedMcpServerIds: List<String>,
-    agentModeAvailable: Boolean,
-    agentModeSelected: Boolean,
-    agentModeDisplayState: AgentModeDisplayState,
-    chromeAvailable: Boolean,
-    chromeSelected: Boolean,
-    chromeDisplayState: AgentModeDisplayState,
     allowRootImageRead: Boolean = false,
     isEditing: Boolean,
-    termuxSetupState: TermuxSetupState,
     showStarterPromptHint: Boolean,
-    showTermuxSetupNotice: Boolean,
+    revisionVersion: Int? = null,
+    onClearRevision: () -> Unit = {},
     onInputChanged: (String) -> Unit,
     onModelSelected: (String, (Boolean) -> Unit) -> Unit,
     onModelSelectorOpened: () -> Unit,
     onReasoningEffortSelected: (String) -> Unit,
     onRemoveDraftAttachment: (String) -> Unit,
-    onSetSkillSelected: (String, Boolean) -> Unit,
-    onSetMcpServerSelected: (String, Boolean) -> Unit,
-    onSetAgentModeSelected: (Boolean) -> Unit,
-    onToggleAgentModeSelected: () -> Unit,
-    onSetChromeSelected: (Boolean) -> Unit,
     onCancelEdit: () -> Unit,
     onSend: () -> Unit,
-    onQueueFollowUp: () -> Unit,
-    onSteerFollowUp: () -> Unit,
+    onQueueFollowUp: () -> Unit = onSend,
+    onSteerFollowUp: () -> Unit = onSend,
     onMenu: () -> Unit,
     onNewChat: () -> Unit,
     onPickImages: () -> Unit,
     onPickFiles: () -> Unit,
     onSaveAttachment: (ChatAttachment) -> Unit,
     onOpenLink: (String) -> Unit,
+    onOpenBrowser: () -> Unit = {},
     onEditMessage: (String) -> Unit,
     onDeleteMessage: (String) -> Unit,
     onRedoAgentMessage: (String) -> Unit,
     onRetryUserMessage: (String) -> Unit,
     onSwitchUserMessageBranch: (String, Int) -> Unit,
     onCopyMessage: (ChatMessage) -> Unit,
-    onRequestTermuxPermission: () -> Unit,
-    onOpenAppPermissions: () -> Unit,
-    onOpenTermuxSettings: () -> Unit,
-    onOpenTermux: () -> Unit,
-    onInstallTermux: () -> Unit,
-    onRefreshTermuxSetup: () -> Unit,
-    onAttachAgentModePreviewSurface: (Surface) -> Unit,
-    onDetachAgentModePreviewSurface: (Surface) -> Unit,
     onPauseGeneration: () -> Unit,
-    onDismissTermuxSetupNotice: () -> Unit,
     onDismissStarterPromptHint: () -> Unit,
+    webSearchEnabled: Boolean = false,
+    webSearchConfigured: Boolean = false,
+    onToggleWebSearch: () -> Unit = {},
+    onOpenSearchSettings: () -> Unit = {},
+    onSubmitInteractiveReply: (String) -> Unit = {},
+    onRevision: (String, RichWidget.DocumentArtifact) -> Unit = { _, _ -> },
     isSending: Boolean,
 ) {
     val scope = rememberCoroutineScope()
@@ -600,19 +606,7 @@ fun ConversationScreen(
                 )
                 .padding(innerPadding)
         ) {
-            if (messages.isEmpty()) {
-                AetherExtensionSlot(
-                    slot = AetherExtensionSlotChatEmpty,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(
-                            start = 20.dp,
-                            end = 20.dp,
-                            top = topBarBodyHeight + 12.dp,
-                        ),
-                )
-            } else {
+            if (messages.isNotEmpty()) {
                 StreamingRevealHost(conversationKey = conversationStateKey) {
                 LazyColumn(
                     state = listState,
@@ -627,9 +621,6 @@ fun ConversationScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
-                    item(key = "aether-extension-chat-list-start") {
-                        AetherExtensionSlot(AetherExtensionSlotChatListStart)
-                    }
                     items(conversationItems, key = { it.key }) { item ->
                         when (item) {
                             is ConversationListItem.Message -> {
@@ -648,6 +639,9 @@ fun ConversationScreen(
                                     onRetry = { onRetryUserMessage(message.id) },
                                     onSwitchBranch = { delta -> onSwitchUserMessageBranch(message.id, delta) },
                                     sessionTotalTokens = sessionTotalTokens,
+                                    onSubmitInteractiveReply = onSubmitInteractiveReply,
+                                    onPrefillDraft = onInputChanged,
+                                    onRevision = onRevision,
                                 )
                             }
 
@@ -671,6 +665,9 @@ fun ConversationScreen(
                                     onRedo = { onRedoAgentMessage(lastMessage.id) },
                                     onDelete = { onDeleteMessage(lastMessage.id) },
                                     sessionTotalTokens = sessionTotalTokens,
+                                    onSubmitInteractiveReply = onSubmitInteractiveReply,
+                                    onPrefillDraft = onInputChanged,
+                                    onRevision = onRevision,
                                 )
                             }
 
@@ -724,25 +721,29 @@ fun ConversationScreen(
                                     pendingToolInvocationStateKey = pendingToolInvocationStateKey,
                                     pendingToolInvocations = pendingToolInvocations,
                                     activeTurnStartedAtMillis = activeTurnStartedAtMillis,
-                                    agentModeSelected = agentModeSelected,
-                                    agentModeDisplayState = agentModeDisplayState,
-                                    chromeSelected = chromeSelected,
-                                    chromeDisplayState = chromeDisplayState,
-                                    onAttachAgentModePreviewSurface = onAttachAgentModePreviewSurface,
-                                    onDetachAgentModePreviewSurface = onDetachAgentModePreviewSurface,
                                 )
+                                pendingMediaGeneration?.let { pendingMedia ->
+                                    MediaGeneratingPlaceholderCard(
+                                        pending = pendingMedia,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
                                 when (indicator) {
                                     PendingGenerationIndicator.Thinking -> {
-                                        ConversationThinkingIndicator()
+                                        if (pendingMediaGeneration == null) {
+                                            ConversationThinkingIndicator()
+                                        }
                                     }
 
                                     PendingGenerationIndicator.Status -> {
-                                        ReconnectingStatusCard(
-                                            text = pendingStatusText,
-                                            detail = pendingStatusDetail,
-                                            isRunning = true,
-                                            modifier = Modifier.padding(top = 6.dp),
-                                        )
+                                        if (pendingMediaGeneration == null) {
+                                            ReconnectingStatusCard(
+                                                text = pendingStatusText,
+                                                detail = pendingStatusDetail,
+                                                isRunning = true,
+                                                modifier = Modifier.padding(top = 6.dp),
+                                            )
+                                        }
                                     }
 
                                     PendingGenerationIndicator.None -> Unit
@@ -752,9 +753,6 @@ fun ConversationScreen(
                     }
                     items(pendingInputs, key = { it.id }) { pendingInput ->
                         PendingSessionInputBubble(pendingInput = pendingInput)
-                    }
-                    item(key = "aether-extension-chat-list-end") {
-                        AetherExtensionSlot(AetherExtensionSlotChatListEnd)
                     }
                     item(key = "conversation-bottom-anchor") {
                         Spacer(
@@ -789,38 +787,28 @@ fun ConversationScreen(
                 onBodyHeightChanged = { composerBodyHeightPx = it },
                 value = inputValue,
                 attachments = draftAttachments,
-                availableSkills = availableSkills,
-                availableMcpServers = availableMcpServers,
-                selectedSkillIds = selectedSkillIds,
-                selectedMcpServerIds = selectedMcpServerIds,
-                agentModeAvailable = agentModeAvailable,
-                agentModeSelected = agentModeSelected,
-                chromeAvailable = chromeAvailable,
-                chromeSelected = chromeSelected,
                 isEditing = isEditing,
-                termuxSetupState = termuxSetupState,
                 isSending = isSending,
                 showStarterPromptHint = showStarterPromptHint,
-                showTermuxSetupNotice = showTermuxSetupNotice,
+                revisionVersion = revisionVersion,
+                onClearRevision = onClearRevision,
                 compactSuggestionText = compactSuggestionText,
                 onValueChange = onInputChanged,
                 onRemoveAttachment = onRemoveDraftAttachment,
-                onSetSkillSelected = onSetSkillSelected,
-                onSetMcpServerSelected = onSetMcpServerSelected,
-                onSetAgentModeSelected = onSetAgentModeSelected,
-                onToggleAgentModeSelected = onToggleAgentModeSelected,
-                onSetChromeSelected = onSetChromeSelected,
                 onCancelEdit = onCancelEdit,
                 onPickImages = onPickImages,
                 onPickFiles = onPickFiles,
-                onRequestTermuxPermission = onRequestTermuxPermission,
-                onOpenAppPermissions = onOpenAppPermissions,
-                onOpenTermuxSettings = onOpenTermuxSettings,
-                onOpenTermux = onOpenTermux,
-                onInstallTermux = onInstallTermux,
-                onRefreshTermuxSetup = onRefreshTermuxSetup,
+                webSearchEnabled = webSearchEnabled,
+                webSearchConfigured = webSearchConfigured,
+                reasoningEffort = reasoningEffort,
+                onToggleWebSearch = onToggleWebSearch,
+                onToggleThinking = {
+                    val next = if (reasoningEffort == "off") "medium" else "off"
+                    onReasoningEffortSelected(next)
+                },
+                onOpenSearchSettings = onOpenSearchSettings,
+                onOpenBrowser = onOpenBrowser,
                 onPauseGeneration = onPauseGeneration,
-                onDismissTermuxSetupNotice = onDismissTermuxSetupNotice,
                 onDismissStarterPromptHint = onDismissStarterPromptHint,
                 onFocusChanged = { composerFocused = it },
                 onSend = onSend,
@@ -906,10 +894,6 @@ private fun ConversationTopOverlay(
                     onReasoningEffortSelected = onReasoningEffortSelected,
                     onNewChat = onNewChat,
                 )
-                AetherExtensionSlot(
-                    slot = AetherExtensionSlotChatTop,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
             }
         }
         Spacer(
@@ -942,6 +926,8 @@ private fun ConversationTopBar(
             .statusBarsPadding(),
         menuDescription = stringResource(R.string.common_menu),
         newChatDescription = stringResource(R.string.common_new_chat),
+        menuIcon = LucideIcons.MenuTwoLines,
+        trailingIcon = LucideIcons.SquarePen,
         onMenu = onMenu,
         onNewChat = onNewChat,
     ) {
@@ -975,12 +961,12 @@ private fun ConversationModelSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showingReasoningEffort by remember { mutableStateOf(false) }
-    var menuSelectedModelKey by remember { mutableStateOf(selectedModelKey) }
+    var menuSelectedModelKey by remember(selectedModelKey) { mutableStateOf(selectedModelKey) }
     var anchorHeightPx by remember { mutableIntStateOf(0) }
     val menuVisibility = remember { MutableTransitionState(false) }
     menuVisibility.targetState = expanded
     val density = LocalDensity.current
-    val menuWidth = 242.dp
+    val menuWidth = 276.dp
     val selectedOption = options.firstOrNull { it.key == menuSelectedModelKey } ?: options.firstOrNull()
     val supportedThinkingLevels = selectedOption?.let { option ->
         thinkingLevelsByProviderModel[thinkingCatalogKey(option.piProviderId, option.modelId)]
@@ -1008,52 +994,52 @@ private fun ConversationModelSelector(
         modifier = modifier,
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(
-            modifier = Modifier.height(38.dp)
-                .onGloballyPositioned { coordinates ->
-                    val bounds = coordinates.boundsInWindow()
-                    anchorHeightPx = bounds.height.toInt()
-                },
+        AetherFloatingPill(
+            onClick = {
+                onOpened()
+                menuSelectedModelKey = selectedModelKey
+                showingReasoningEffort = false
+                expanded = true
+            },
+            enabled = options.isNotEmpty(),
+            height = 44.dp,
+            horizontalPadding = 13.dp,
+            modifier = Modifier.onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                anchorHeightPx = bounds.height.toInt()
+            },
         ) {
-            Box(
-                modifier = Modifier.matchParentSize()
-                    .offset(y = 4.dp)
-                    .blur(14.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(ChatGptControlShadow),
-            )
-            Row(
-                modifier = Modifier.height(38.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(AetherSurface.copy(alpha = 0.96f))
-                    .clickable(enabled = options.isNotEmpty()) {
-                        onOpened()
-                        menuSelectedModelKey = selectedModelKey
-                        showingReasoningEffort = false
-                        expanded = true
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (selectedDisplay != null) {
-                    SelectedModelDisplay(
-                        displayName = selectedDisplay,
-                        modifier = Modifier
-                            .widthIn(max = 240.dp)
-                            .padding(horizontal = 17.dp),
-                    )
-                } else {
-                    Text(
-                        text = fallbackLabel,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal),
-                        color = AetherOnSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .widthIn(max = 220.dp)
-                            .padding(horizontal = 17.dp),
-                    )
-                }
+            if (selectedDisplay != null && selectedOption != null) {
+                AndroidModelBrandIcon(
+                    modelId = selectedOption.modelId,
+                    fallbackProviderId = selectedOption.piProviderId,
+                    badgeSize = 18.dp,
+                    iconSize = 14.dp,
+                    cornerRadius = 5.dp,
+                )
+                SelectedModelDisplay(
+                    displayName = selectedDisplay,
+                    modifier = Modifier.widthIn(max = 186.dp),
+                )
+            } else {
+                Text(
+                    text = fallbackLabel,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
+                    ),
+                    color = AetherOnSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 186.dp),
+                )
             }
+            Icon(
+                imageVector = LucideIcons.ChevronDown,
+                contentDescription = null,
+                tint = AetherOnSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
         }
 
         if (menuVisibility.currentState || menuVisibility.targetState) {
@@ -1125,10 +1111,11 @@ private fun ConversationModelSelector(
                         },
                         modifier = Modifier
                             .width(menuWidth)
-                            .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-                            .clip(RoundedCornerShape(22.dp))
+                            .shadow(16.dp, RoundedCornerShape(20.dp), ambientColor = AetherShadowColor, spotColor = AetherShadowColor)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(AetherSurface)
-                            .padding(vertical = 5.dp),
+                            .border(0.5.dp, AetherHairline, RoundedCornerShape(20.dp))
+                            .padding(vertical = 6.dp),
                         label = "conversation-model-menu-mode",
                     ) {
                         if (it) {
@@ -1193,24 +1180,35 @@ private fun ConversationMenuModeEntry(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = 19.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 16.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AetherOnSurface,
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodySmall,
-                color = AetherOnSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+            color = AetherOnSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
+            color = AetherTextTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            imageVector = LucideIcons.ChevronRight,
+            contentDescription = null,
+            tint = AetherChevron,
+            modifier = Modifier.size(16.dp),
+        )
     }
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        thickness = 0.5.dp,
+        color = AetherDivider,
+    )
 }
 
 @Composable
@@ -1251,10 +1249,10 @@ private fun ConversationReasoningEffortMenu(
                 )
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = LucideIcons.Check,
                         contentDescription = null,
-                        tint = AetherOnSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
+                        tint = AetherAccent,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -1291,6 +1289,8 @@ private fun ConversationModelListMenu(
             options.forEach { option ->
                 ConversationModelMenuRow(
                     label = option.chatLabel,
+                    modelId = option.modelId,
+                    fallbackProviderId = option.piProviderId,
                     catalogInfo = modelCatalogInfo[option.key],
                     selected = option.key == selectedOption?.key,
                     onClick = { onSelected(option) },
@@ -1303,6 +1303,8 @@ private fun ConversationModelListMenu(
 @Composable
 private fun ConversationModelMenuRow(
     label: String,
+    modelId: String,
+    fallbackProviderId: String,
     catalogInfo: ModelCatalogInfo?,
     selected: Boolean,
     onClick: () -> Unit,
@@ -1318,10 +1320,20 @@ private fun ConversationModelMenuRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        LabLogoBadge(
-            catalogInfo = catalogInfo,
-            modifier = Modifier.size(22.dp),
-        )
+        if (catalogInfo != null && catalogInfo.toLabLogoPaths().isNotEmpty()) {
+            LabLogoBadge(
+                catalogInfo = catalogInfo,
+                modifier = Modifier.size(22.dp),
+            )
+        } else {
+            AndroidModelBrandIcon(
+                modelId = modelId,
+                fallbackProviderId = fallbackProviderId,
+                badgeSize = 22.dp,
+                iconSize = 15.dp,
+                cornerRadius = 6.dp,
+            )
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Normal),
@@ -1543,75 +1555,10 @@ private fun PendingAssistantTimeline(
     pendingToolInvocationStateKey: String,
     pendingToolInvocations: List<ChatToolInvocation>,
     activeTurnStartedAtMillis: Long?,
-    agentModeSelected: Boolean,
-    agentModeDisplayState: AgentModeDisplayState,
-    chromeSelected: Boolean,
-    chromeDisplayState: AgentModeDisplayState,
-    onAttachAgentModePreviewSurface: (Surface) -> Unit,
-    onDetachAgentModePreviewSurface: (Surface) -> Unit,
 ) {
-    val visiblePendingInvocations = pendingToolInvocations.filterNot {
-        (agentModeDisplayState.isVirtualDisplay && it.isAgentModeDisplayInvocation()) || it.isChromeDisplayInvocation()
-    }
-    val blockAgentModeInvocations = blocks.flatMap { it.agentModeToolInvocations() }
-    val pendingAgentModeInvocations = pendingToolInvocations.filter { it.isAgentModeDisplayInvocation() }
-    val blockChromeInvocations = blocks.flatMap { it.chromeToolInvocations() }
-    val pendingChromeInvocations = pendingToolInvocations.filter { it.isChromeDisplayInvocation() }
-    val agentModePreviewVisible =
-        agentModeSelected &&
-            agentModeDisplayState.isActive &&
-                    agentModeDisplayState.isVirtualDisplay &&
-            (blockAgentModeInvocations.isNotEmpty() ||
-                pendingAgentModeInvocations.isNotEmpty() ||
-                agentModeDisplayState.latestPreviewPath.isNotBlank())
-    val chromePreviewVisible =
-        chromeSelected &&
-            (chromeDisplayState.isActive || chromeDisplayState.latestPreviewPath.isNotBlank()) &&
-            (blockChromeInvocations.isNotEmpty() ||
-                pendingChromeInvocations.isNotEmpty() ||
-                chromeDisplayState.latestPreviewPath.isNotBlank())
-    val firstAgentModeBlockIndex = blocks.firstAgentModeBlockIndex().let { index ->
-        if (index >= 0) index else if (agentModePreviewVisible) blocks.size else -1
-    }
-    val agentModeOverlayText = if (agentModePreviewVisible) {
-        blocks.lastTextBlockAfterAgentMode().orEmpty().ifBlank {
-            blocks.latestReasoningStatusAfterTool { it.isAgentModeDisplayInvocation() }
-        }
-    } else {
-        ""
-    }
-    val chromeOverlayText = if (chromePreviewVisible) {
-        blocks.latestReasoningStatusAfterTool { it.isChromeDisplayInvocation() }
-    } else {
-        ""
-    }
     if (blocks.isEmpty()) {
-        if (chromePreviewVisible) {
-            AgentModePreviewPanel(
-                displayState = chromeDisplayState,
-                toolInvocation = pendingChromeInvocations.lastOrNull(),
-                label = stringResource(R.string.chrome_label),
-                contentDescription = stringResource(R.string.chrome_label),
-                pendingText = stringResource(R.string.chat_chrome_preview_pending),
-                useLiveSurface = false,
-                overlayText = chromeOverlayText,
-                onAttachSurface = {},
-                onDetachSurface = {},
-            )
-        }
-        if (agentModePreviewVisible) {
-            AgentModePreviewPanel(
-                displayState = agentModeDisplayState,
-                toolInvocation = pendingAgentModeInvocations.lastOrNull(),
-                overlayText = agentModeOverlayText,
-                workspaceDirectory = workspaceDirectory,
-                allowRootImageRead = allowRootImageRead,
-                onOpenLink = onOpenLink,
-                onAttachSurface = onAttachAgentModePreviewSurface,
-                onDetachSurface = onDetachAgentModePreviewSurface,
-            )
-        } else if (!chromePreviewVisible && visiblePendingInvocations.isNotEmpty()) {
-            val pendingToolsStartedAtMillis = visiblePendingInvocations
+        if (pendingToolInvocations.isNotEmpty()) {
+            val pendingToolsStartedAtMillis = pendingToolInvocations
                 .mapNotNull { it.startedAtMillis.takeIf { timestamp -> timestamp > 0L } }
                 .plus(listOfNotNull(activeTurnStartedAtMillis?.takeIf { it > 0L }))
                 .filter { it >= MinimumWallClockMillis }
@@ -1639,41 +1586,11 @@ private fun PendingAssistantTimeline(
                 title = formatWorkedSummaryTitle(pendingToolsDurationMillis),
             )
             ToolInvocationList(
-                toolInvocations = visiblePendingInvocations,
+                toolInvocations = pendingToolInvocations,
                 stateKey = pendingToolInvocationStateKey,
                 autoExpand = true,
             )
         }
-        return
-    }
-
-    if (chromePreviewVisible) {
-        AgentModePreviewPanel(
-            displayState = chromeDisplayState,
-            toolInvocation = (blockChromeInvocations + pendingChromeInvocations).lastOrNull(),
-            label = stringResource(R.string.chrome_label),
-            contentDescription = stringResource(R.string.chrome_label),
-            pendingText = stringResource(R.string.chat_chrome_preview_pending),
-            useLiveSurface = false,
-            overlayText = chromeOverlayText,
-            onAttachSurface = {},
-            onDetachSurface = {},
-        )
-    }
-    if (agentModePreviewVisible) {
-        AgentModePreviewPanel(
-            displayState = agentModeDisplayState,
-            toolInvocation = (blockAgentModeInvocations + pendingAgentModeInvocations).lastOrNull(),
-            overlayText = agentModeOverlayText,
-            workspaceDirectory = workspaceDirectory,
-            allowRootImageRead = allowRootImageRead,
-            onOpenLink = onOpenLink,
-            onAttachSurface = onAttachAgentModePreviewSurface,
-            onDetachSurface = onDetachAgentModePreviewSurface,
-        )
-        return
-    }
-    if (chromePreviewVisible) {
         return
     }
 
@@ -1710,36 +1627,20 @@ private fun PendingAssistantTimeline(
     }
 
     if (shouldShowWorkingDisclosure) {
-        AgentWorkingStatusHeader(
-            title = formatWorkedSummaryTitle(workingDurationMillis),
-        )
+        val hasOnlyText = blocks.all { it is AssistantResponseBlock.Text }
+        if (!hasOnlyText) {
+            AgentWorkingStatusHeader(
+                title = formatWorkedSummaryTitle(workingDurationMillis),
+            )
+        }
         blocks.forEachIndexed { index, block ->
-            if (agentModePreviewVisible && index == firstAgentModeBlockIndex) {
-                AgentModePreviewPanel(
-                    displayState = agentModeDisplayState,
-                    toolInvocation = (blockAgentModeInvocations + pendingAgentModeInvocations).lastOrNull()
-                        ?: pendingToolInvocations.lastOrNull(),
-                    overlayText = agentModeOverlayText,
-                    workspaceDirectory = workspaceDirectory,
-                    allowRootImageRead = allowRootImageRead,
-                    onOpenLink = onOpenLink,
-                    onAttachSurface = onAttachAgentModePreviewSurface,
-                    onDetachSurface = onDetachAgentModePreviewSurface,
-                )
-            }
             PendingAssistantTimelineBlock(
                 block = block,
-                index = index,
                 isLastBlock = index == blocks.lastIndex,
-                agentModePreviewVisible = false,
                 workspaceDirectory = workspaceDirectory,
                 allowRootImageRead = allowRootImageRead,
                 onOpenLink = onOpenLink,
                 pendingToolInvocationStateKey = pendingToolInvocationStateKey,
-                agentModeSelected = agentModeSelected,
-                agentModeDisplayState = agentModeDisplayState,
-                onAttachAgentModePreviewSurface = onAttachAgentModePreviewSurface,
-                onDetachAgentModePreviewSurface = onDetachAgentModePreviewSurface,
             )
         }
     }
@@ -1748,57 +1649,26 @@ private fun PendingAssistantTimeline(
 @Composable
 private fun PendingAssistantTimelineBlock(
     block: AssistantResponseBlock,
-    index: Int,
     isLastBlock: Boolean,
-    agentModePreviewVisible: Boolean,
     workspaceDirectory: String,
     allowRootImageRead: Boolean,
     onOpenLink: (String) -> Unit,
     pendingToolInvocationStateKey: String,
-    agentModeSelected: Boolean,
-    agentModeDisplayState: AgentModeDisplayState,
-    onAttachAgentModePreviewSurface: (Surface) -> Unit,
-    onDetachAgentModePreviewSurface: (Surface) -> Unit,
 ) {
     when (block) {
         is AssistantResponseBlock.Text -> {
-            if (!agentModePreviewVisible) {
-                PendingAssistantResponseBlock(
-                    text = block.text,
-                    workspaceDirectory = workspaceDirectory,
-                    allowRootImageRead = allowRootImageRead,
-                    onOpenLink = onOpenLink,
-                )
-            }
+            PendingAssistantResponseBlock(
+                text = block.text,
+                workspaceDirectory = workspaceDirectory,
+                allowRootImageRead = allowRootImageRead,
+                onOpenLink = onOpenLink,
+            )
         }
 
         is AssistantResponseBlock.ToolGroup -> {
-            val visibleInvocations = if (agentModePreviewVisible) {
-                block.toolInvocations.filterNot { it.isAgentModeDisplayInvocation() }
-            } else {
-                block.toolInvocations
-            }
-            val shouldShowAgentModePreview =
-                !agentModePreviewVisible &&
-                    isLastBlock &&
-                    agentModeSelected &&
-                    agentModeDisplayState.isActive &&
-                    agentModeDisplayState.isVirtualDisplay &&
-                    block.toolInvocations.any { it.toolName.equals("agent_display", ignoreCase = true) }
-            if (shouldShowAgentModePreview) {
-                AgentModePreviewPanel(
-                    displayState = agentModeDisplayState,
-                    toolInvocation = block.toolInvocations.lastOrNull(),
-                    overlayText = "",
-                    workspaceDirectory = workspaceDirectory,
-                    allowRootImageRead = allowRootImageRead,
-                    onOpenLink = onOpenLink,
-                    onAttachSurface = onAttachAgentModePreviewSurface,
-                    onDetachSurface = onDetachAgentModePreviewSurface,
-                )
-            } else if (visibleInvocations.isNotEmpty()) {
+            if (block.toolInvocations.isNotEmpty()) {
                 ToolInvocationList(
-                    toolInvocations = visibleInvocations,
+                    toolInvocations = block.toolInvocations,
                     stateKey = "$pendingToolInvocationStateKey-${block.id}",
                     autoExpand = isLastBlock,
                 )
@@ -2281,38 +2151,25 @@ private fun ConversationComposerOverlay(
     onBodyHeightChanged: (Int) -> Unit,
     value: String,
     attachments: List<ChatAttachment>,
-    availableSkills: List<InstalledSkill>,
-    availableMcpServers: List<McpServerConfig>,
-    selectedSkillIds: List<String>,
-    selectedMcpServerIds: List<String>,
-    agentModeAvailable: Boolean,
-    agentModeSelected: Boolean,
-    chromeAvailable: Boolean,
-    chromeSelected: Boolean,
     isEditing: Boolean,
-    termuxSetupState: TermuxSetupState,
     isSending: Boolean,
     showStarterPromptHint: Boolean,
-    showTermuxSetupNotice: Boolean,
+    revisionVersion: Int? = null,
+    onClearRevision: () -> Unit = {},
     compactSuggestionText: String,
     onValueChange: (String) -> Unit,
     onRemoveAttachment: (String) -> Unit,
-    onSetSkillSelected: (String, Boolean) -> Unit,
-    onSetMcpServerSelected: (String, Boolean) -> Unit,
-    onSetAgentModeSelected: (Boolean) -> Unit,
-    onToggleAgentModeSelected: () -> Unit,
-    onSetChromeSelected: (Boolean) -> Unit,
     onCancelEdit: () -> Unit,
     onPickImages: () -> Unit,
     onPickFiles: () -> Unit,
-    onRequestTermuxPermission: () -> Unit,
-    onOpenAppPermissions: () -> Unit,
-    onOpenTermuxSettings: () -> Unit,
-    onOpenTermux: () -> Unit,
-    onInstallTermux: () -> Unit,
-    onRefreshTermuxSetup: () -> Unit,
+    webSearchEnabled: Boolean,
+    webSearchConfigured: Boolean,
+    reasoningEffort: String,
+    onToggleWebSearch: () -> Unit,
+    onToggleThinking: () -> Unit,
+    onOpenSearchSettings: () -> Unit,
+    onOpenBrowser: () -> Unit,
     onPauseGeneration: () -> Unit,
-    onDismissTermuxSetupNotice: () -> Unit,
     onDismissStarterPromptHint: () -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     onSend: () -> Unit,
@@ -2322,16 +2179,17 @@ private fun ConversationComposerOverlay(
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val bottomLift by animateDpAsState(
-        targetValue = if (imeVisible) 12.dp else 18.dp,
-        animationSpec = tween(durationMillis = 260, easing = ChatGptMotionEasing),
+        targetValue = if (imeVisible) 8.dp else 12.dp,
+        animationSpec = tween(durationMillis = 220, easing = ChatGptMotionEasing),
         label = "composer_bottom_lift",
     )
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(bottomComposerBackdropGradient())
             .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
             .navigationBarsPadding()
-            .padding(bottom = bottomLift),
+            .padding(top = 12.dp, bottom = bottomLift),
     ) {
         Box(
             modifier = Modifier
@@ -2339,51 +2197,34 @@ private fun ConversationComposerOverlay(
                 .onSizeChanged { onBodyHeightChanged(it.height) },
         ) {
             Column {
-                AetherExtensionSlot(
-                    slot = AetherExtensionSlotChatComposerTop,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                )
                 key(conversationStateKey) {
                     ConversationComposerBar(
-                    conversationStateKey = conversationStateKey,
-                    value = value,
-                    attachments = attachments,
-                    availableSkills = availableSkills,
-                    availableMcpServers = availableMcpServers,
-                    selectedSkillIds = selectedSkillIds,
-                    selectedMcpServerIds = selectedMcpServerIds,
-                    agentModeAvailable = agentModeAvailable,
-                    agentModeSelected = agentModeSelected,
-                    chromeAvailable = chromeAvailable,
-                    chromeSelected = chromeSelected,
-                    isEditing = isEditing,
-                    termuxSetupState = termuxSetupState,
-                    isSending = isSending,
-                    showStarterPromptHint = showStarterPromptHint,
-                    showTermuxSetupNotice = showTermuxSetupNotice,
-                    compactSuggestionText = compactSuggestionText,
-                    onValueChange = onValueChange,
-                    onRemoveAttachment = onRemoveAttachment,
-                    onSetSkillSelected = onSetSkillSelected,
-                    onSetMcpServerSelected = onSetMcpServerSelected,
-                    onSetAgentModeSelected = onSetAgentModeSelected,
-                    onToggleAgentModeSelected = onToggleAgentModeSelected,
-                    onSetChromeSelected = onSetChromeSelected,
-                    onCancelEdit = onCancelEdit,
-                    onPickImages = onPickImages,
-                    onPickFiles = onPickFiles,
-                    onRequestTermuxPermission = onRequestTermuxPermission,
-                    onOpenAppPermissions = onOpenAppPermissions,
-                    onOpenTermuxSettings = onOpenTermuxSettings,
-                    onOpenTermux = onOpenTermux,
-                    onInstallTermux = onInstallTermux,
-                    onRefreshTermuxSetup = onRefreshTermuxSetup,
-                    onPauseGeneration = onPauseGeneration,
-                    onDismissTermuxSetupNotice = onDismissTermuxSetupNotice,
-                    onDismissStarterPromptHint = onDismissStarterPromptHint,
-                    onFocusChanged = onFocusChanged,
-                    onSend = onSend,
-                    onQueueFollowUp = onQueueFollowUp,
+                        conversationStateKey = conversationStateKey,
+                        value = value,
+                        attachments = attachments,
+                        isEditing = isEditing,
+                        isSending = isSending,
+                        showStarterPromptHint = showStarterPromptHint,
+                        revisionVersion = revisionVersion,
+                        onClearRevision = onClearRevision,
+                        compactSuggestionText = compactSuggestionText,
+                        onValueChange = onValueChange,
+                        onRemoveAttachment = onRemoveAttachment,
+                        onCancelEdit = onCancelEdit,
+                        onPickImages = onPickImages,
+                        onPickFiles = onPickFiles,
+                        webSearchEnabled = webSearchEnabled,
+                        webSearchConfigured = webSearchConfigured,
+                        reasoningEffort = reasoningEffort,
+                        onToggleWebSearch = onToggleWebSearch,
+                        onToggleThinking = onToggleThinking,
+                        onOpenSearchSettings = onOpenSearchSettings,
+                        onOpenBrowser = onOpenBrowser,
+                        onPauseGeneration = onPauseGeneration,
+                        onDismissStarterPromptHint = onDismissStarterPromptHint,
+                        onFocusChanged = onFocusChanged,
+                        onSend = onSend,
+                        onQueueFollowUp = onQueueFollowUp,
                         onSteerFollowUp = onSteerFollowUp,
                     )
                 }
@@ -2392,54 +2233,40 @@ private fun ConversationComposerOverlay(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConversationComposerBar(
     modifier: Modifier = Modifier,
     conversationStateKey: String,
     value: String,
     attachments: List<ChatAttachment>,
-    availableSkills: List<InstalledSkill>,
-    availableMcpServers: List<McpServerConfig>,
-    selectedSkillIds: List<String>,
-    selectedMcpServerIds: List<String>,
-    agentModeAvailable: Boolean,
-    agentModeSelected: Boolean,
-    chromeAvailable: Boolean,
-    chromeSelected: Boolean,
     isEditing: Boolean,
-    termuxSetupState: TermuxSetupState,
     isSending: Boolean,
     showStarterPromptHint: Boolean,
-    showTermuxSetupNotice: Boolean,
+    revisionVersion: Int? = null,
+    onClearRevision: () -> Unit = {},
     compactSuggestionText: String,
     onValueChange: (String) -> Unit,
     onRemoveAttachment: (String) -> Unit,
-    onSetSkillSelected: (String, Boolean) -> Unit,
-    onSetMcpServerSelected: (String, Boolean) -> Unit,
-    onSetAgentModeSelected: (Boolean) -> Unit,
-    onToggleAgentModeSelected: () -> Unit,
-    onSetChromeSelected: (Boolean) -> Unit,
     onCancelEdit: () -> Unit,
     onPickImages: () -> Unit,
     onPickFiles: () -> Unit,
-    onRequestTermuxPermission: () -> Unit,
-    onOpenAppPermissions: () -> Unit,
-    onOpenTermuxSettings: () -> Unit,
-    onOpenTermux: () -> Unit,
-    onInstallTermux: () -> Unit,
-    onRefreshTermuxSetup: () -> Unit,
+    webSearchEnabled: Boolean,
+    webSearchConfigured: Boolean,
+    reasoningEffort: String,
+    onToggleWebSearch: () -> Unit,
+    onToggleThinking: () -> Unit,
+    onOpenSearchSettings: () -> Unit,
+    onOpenBrowser: () -> Unit,
     onPauseGeneration: () -> Unit,
-    onDismissTermuxSetupNotice: () -> Unit,
     onDismissStarterPromptHint: () -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     onSend: () -> Unit,
     onQueueFollowUp: () -> Unit,
     onSteerFollowUp: () -> Unit,
 ) {
-    var attachmentMenuExpanded by remember(conversationStateKey) { mutableStateOf(false) }
-    val attachmentMenuVisibility = remember(conversationStateKey) { MutableTransitionState(false) }
-    attachmentMenuVisibility.targetState = attachmentMenuExpanded
-    val attachmentMenuActionScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var attachmentSheetOpen by remember(conversationStateKey) { mutableStateOf(false) }
     var followUpMenuExpanded by remember(conversationStateKey) { mutableStateOf(false) }
     val followUpMenuVisibility = remember(conversationStateKey) { MutableTransitionState(false) }
     followUpMenuVisibility.targetState = followUpMenuExpanded
@@ -2453,43 +2280,12 @@ private fun ConversationComposerBar(
     val density = LocalDensity.current
     val view = LocalView.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
-    val selectedSkillSet = remember(selectedSkillIds) { selectedSkillIds.toSet() }
-    val selectedMcpServerSet = remember(selectedMcpServerIds) { selectedMcpServerIds.toSet() }
-    val selectedSkillActions = remember(availableSkills, selectedSkillSet) {
-        availableSkills.filter { selectedSkillSet.contains(it.id) }
-    }
-    val selectedMcpActions = remember(availableMcpServers, selectedMcpServerSet) {
-        availableMcpServers.filter { selectedMcpServerSet.contains(it.id) }
-    }
-    val hasSelectedActions =
-        selectedSkillActions.isNotEmpty() ||
-            selectedMcpActions.isNotEmpty() ||
-            agentModeSelected ||
-            chromeSelected
-    val extensionUiController = LocalAetherExtensionUiController.current
-    val hasExtensionActionTray =
-        extensionUiController
-            ?.snapshot
-            ?.componentsAt(AetherExtensionComponentChatComposerActionTray)
-            ?.isNotEmpty() == true ||
-            extensionUiController
-                ?.nativeComponents
-                ?.any { it.target == AetherExtensionComponentChatComposerActionTray } == true
-    val hasComposerActionTray = hasSelectedActions || hasExtensionActionTray
+    val thinkingActive = reasoningEffort != "off"
+    val hasComposerActionTray = webSearchEnabled || thinkingActive
     val composerPlaceholder = when {
         value.isNotBlank() -> ""
         attachments.isNotEmpty() -> stringResource(R.string.chat_add_note)
-        agentModeSelected && selectedSkillActions.isEmpty() && selectedMcpActions.isEmpty() ->
-            stringResource(R.string.chat_ask_agent_mode)
-        chromeSelected && !agentModeSelected && selectedSkillActions.isEmpty() && selectedMcpActions.isEmpty() ->
-            stringResource(R.string.chat_ask_chrome)
-        selectedSkillActions.size + selectedMcpActions.size == 1 && !agentModeSelected && !chromeSelected -> {
-            selectedSkillActions.firstOrNull()?.quickActionLabel()
-                ?: selectedMcpActions.firstOrNull()?.quickActionLabel()
-                ?: stringResource(R.string.chat_reply_to_aether)
-        }
-        hasSelectedActions -> stringResource(R.string.chat_ask_with_selected_tools)
-        else -> stringResource(R.string.chat_ask_aether)
+        else -> "询问 Aether"
     }
     val hasDraft = value.isNotBlank() || attachments.isNotEmpty()
     val slashSuggestions = remember(fieldValue.text) {
@@ -2506,10 +2302,15 @@ private fun ConversationComposerBar(
         onValueChange(next)
     }
     val canSendDraft = attachments.all { it.workspaceState == AttachmentWorkspaceState.Ready }
-    val showPauseButton = isSending && !hasDraft
-    val showSubmitButton = !isSending || hasDraft
-    val keepPlusSeparated = value.isNotBlank() || hasComposerActionTray
-    val plusSeparated = keepPlusSeparated || (textFieldFocused && imeVisible)
+    val composerActionState = when {
+        isSending && !hasDraft -> ComposerActionState.Stop
+        isSending && hasDraft && canSendDraft -> ComposerActionState.SendFollowUp
+        hasDraft && !canSendDraft -> ComposerActionState.Disabled
+        hasDraft -> ComposerActionState.Send
+        else -> ComposerActionState.Voice
+    }
+    val showMicButton = composerActionState == ComposerActionState.Voice ||
+        composerActionState == ComposerActionState.Send
     val explicitTextLineCount = if (value.isBlank()) {
         1
     } else {
@@ -2521,6 +2322,7 @@ private fun ConversationComposerBar(
         maxOf(explicitTextLineCount, measuredTextLineCount).coerceIn(1, 5)
     }
     val isMultilineComposer = composerTextLineCount > 1
+    val composerFocusedState = value.isNotBlank() || hasComposerActionTray || (textFieldFocused && imeVisible)
     val composerTextStyle = MaterialTheme.typography.bodyLarge.copy(
         color = AetherOnSurface,
         fontSize = 16.sp,
@@ -2531,72 +2333,40 @@ private fun ConversationComposerBar(
             trim = LineHeightStyle.Trim.Both,
         ),
     )
-    val fieldTopPadding = when {
-        hasComposerActionTray -> 12.dp
-        isMultilineComposer -> 12.dp
-        else -> 8.dp
+    val fieldVerticalPadding = when {
+        hasComposerActionTray -> 10.dp
+        isMultilineComposer -> 10.dp
+        else -> 6.dp
     }
-    val fieldBottomPadding = when {
-        hasComposerActionTray -> 12.dp
-        isMultilineComposer -> 12.dp
-        else -> 8.dp
+    LaunchedEffect(composerFocusedState) {
+        onFocusChanged(composerFocusedState)
     }
-    LaunchedEffect(plusSeparated) {
-        onFocusChanged(plusSeparated)
-    }
-    fun runAfterAttachmentMenuDismiss(action: () -> Unit) {
-        attachmentMenuExpanded = false
+    fun runAfterAttachmentSheetDismiss(action: () -> Unit) {
+        attachmentSheetOpen = false
         action()
     }
-    val composerHorizontalPadding by animateDpAsState(
-        targetValue = when {
-            plusSeparated -> 14.dp
-            hasComposerActionTray -> 18.dp
-            else -> 30.dp
-        },
-        animationSpec = tween(durationMillis = 260, easing = ChatGptMotionEasing),
-        label = "composer_horizontal_padding",
-    )
-    val fieldStartPadding by animateDpAsState(
-        targetValue = if (plusSeparated) 50.dp else 0.dp,
-        animationSpec = tween(durationMillis = 260, easing = ChatGptMotionEasing),
-        label = "composer_field_start",
-    )
-    val fieldContentStartPadding by animateDpAsState(
-        targetValue = if (plusSeparated) 18.dp else 52.dp,
-        animationSpec = tween(durationMillis = 260, easing = ChatGptMotionEasing),
-        label = "composer_field_content_start",
-    )
     val fieldMinHeight by animateDpAsState(
         targetValue = maxOf(
-            if (plusSeparated) 56.dp else 50.dp,
-            measuredTextHeight + fieldTopPadding + fieldBottomPadding,
+            52.dp,
+            measuredTextHeight + fieldVerticalPadding * 2,
         ),
-        animationSpec = tween(durationMillis = 260, easing = ChatGptMotionEasing),
+        animationSpec = tween(durationMillis = 200, easing = ChatGptMotionEasing),
         label = "composer_field_min_height",
-    )
-    val plusShadowElevation by animateDpAsState(
-        targetValue = if (plusSeparated) 10.dp else 0.dp,
-        animationSpec = tween(durationMillis = 260, easing = ChatGptMotionEasing),
-        label = "composer_plus_shadow",
     )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = composerHorizontalPadding),
+            .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (showTermuxSetupNotice) {
-            TermuxSetupNotice(
-                setupState = termuxSetupState,
-                onRequestPermission = onRequestTermuxPermission,
-                onOpenAppPermissions = onOpenAppPermissions,
-                onOpenTermuxSettings = onOpenTermuxSettings,
-                onOpenTermux = onOpenTermux,
-                onInstallTermux = onInstallTermux,
-                onRefresh = onRefreshTermuxSetup,
-                onDismiss = onDismissTermuxSetupNotice,
+        if (revisionVersion != null) {
+            SurfaceNotice(
+                title = "基于 v$revisionVersion 继续修改",
+                subtitle = "发送时将附上所选版本的全文",
+                actionLabel = "移除",
+                onAction = onClearRevision,
+                actionEnabled = true,
             )
         }
         if (showStarterPromptHint) {
@@ -2634,8 +2404,10 @@ private fun ConversationComposerBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 300.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(AetherSurfaceHigh.copy(alpha = 0.98f))
+                    .shadow(10.dp, RoundedCornerShape(20.dp), ambientColor = AetherShadowColor, spotColor = AetherShadowColor)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AetherSurface)
+                    .border(0.5.dp, AetherHairline, RoundedCornerShape(20.dp))
                     .padding(vertical = 4.dp),
             ) {
                 items(slashSuggestions, key = { it.command }) { suggestion ->
@@ -2655,417 +2427,343 @@ private fun ConversationComposerBar(
             )
         }
 
-        val fieldShape = if (plusSeparated) ComposerFocusedCardShape else ComposerCardShape
+        val fieldShape = if (isMultilineComposer || hasComposerActionTray) ComposerFocusedCardShape else ComposerCardShape
         val fieldControlAlignment = if (isMultilineComposer) Alignment.Bottom else Alignment.CenterVertically
         val fieldTextAlignment = if (isMultilineComposer) Alignment.TopStart else Alignment.CenterStart
-        val plusButtonAlignment = if (isMultilineComposer || hasComposerActionTray) Alignment.BottomStart else Alignment.CenterStart
-        Box(
+
+        // ChatGPT floating white composer pill with '+' inside left, mic + blue voice / black send action key on right
+        Column(
             modifier = Modifier
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .heightIn(min = fieldMinHeight)
+                .animateContentSize(
+                    animationSpec = tween(durationMillis = 220, easing = ChatGptMotionEasing),
+                )
+                .shadow(
+                    elevation = 12.dp,
+                    shape = fieldShape,
+                    ambientColor = AetherShadowColor,
+                    spotColor = AetherShadowColor,
+                )
+                .clip(fieldShape)
+                .background(AetherSurface)
+                .border(0.5.dp, AetherFloatingControlBorder, fieldShape)
+                .padding(
+                    start = 6.dp,
+                    end = 8.dp,
+                    top = fieldVerticalPadding,
+                    bottom = fieldVerticalPadding,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (hasComposerActionTray) 8.dp else 0.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = fieldStartPadding)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = fieldControlAlignment,
             ) {
+                GhostIconKey(
+                    icon = LucideIcons.Plus,
+                    contentDescription = stringResource(R.string.chat_add_attachment_or_tool),
+                    onClick = { attachmentSheetOpen = true },
+                    buttonSize = 40.dp,
+                    iconSize = 23.dp,
+                    tint = AetherOnSurface,
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .offset(y = 8.dp)
-                        .blur(
-                            radius = 22.dp,
-                            edgeTreatment = BlurredEdgeTreatment.Unbounded,
-                        )
-                        .clip(fieldShape)
-                        .background(ChatGptComposerShadow),
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = fieldMinHeight)
-                        .animateContentSize(
-                            animationSpec = tween(durationMillis = 320, easing = ChatGptMotionEasing),
-                        )
-                        .clip(fieldShape)
-                        .background(AetherSurface)
-                        .padding(
-                            start = fieldContentStartPadding,
-                            end = 8.dp,
-                            top = fieldTopPadding,
-                            bottom = fieldBottomPadding,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(if (hasComposerActionTray) 10.dp else 0.dp),
+                        .weight(1f)
+                        .heightIn(min = measuredTextHeight.coerceAtLeast(24.dp))
+                        .padding(vertical = if (isMultilineComposer) 6.dp else 0.dp),
+                    contentAlignment = fieldTextAlignment,
                 ) {
-                    AnimatedVisibility(
-                        visible = hasComposerActionTray,
-                        enter = fadeIn(
-                            animationSpec = tween(durationMillis = 220, easing = ChatGptMotionEasing),
-                        ) + slideInVertically(
-                            animationSpec = tween(durationMillis = 280, easing = ChatGptMotionEasing),
-                            initialOffsetY = { -it / 2 },
-                        ),
-                        exit = fadeOut(
-                            animationSpec = tween(durationMillis = 160, easing = ChatGptMotionEasing),
-                        ) + slideOutVertically(
-                            animationSpec = tween(durationMillis = 220, easing = ChatGptMotionEasing),
-                            targetOffsetY = { -it / 3 },
-                        ),
-                    ) {
-                        AetherExtensionComponentHost(
-                            target = AetherExtensionComponentChatComposerActionTray,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            ComposerActionTray(
-                                modifier = Modifier.fillMaxWidth(),
-                                skills = selectedSkillActions,
-                                mcpServers = selectedMcpActions,
-                                agentModeSelected = agentModeSelected,
-                                chromeSelected = chromeSelected,
-                                onRemoveSkill = { skillId -> onSetSkillSelected(skillId, false) },
-                                onRemoveMcpServer = { serverId -> onSetMcpServerSelected(serverId, false) },
-                                onRemoveAgentMode = { onSetAgentModeSelected(false) },
-                                onRemoveChrome = { onSetChromeSelected(false) },
-                            )
-                        }
+                    if (value.isBlank()) {
+                        Text(
+                            text = composerPlaceholder,
+                            style = composerTextStyle,
+                            color = AetherPlaceholder,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = fieldControlAlignment,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = measuredTextHeight.coerceAtLeast(22.dp)),
-                            contentAlignment = fieldTextAlignment,
-                        ) {
-                            if (value.isBlank()) {
-                                Text(
-                                    text = composerPlaceholder,
-                                    style = composerTextStyle,
-                                    color = Color(0xFF8C8C8C),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                    BasicTextField(
+                        value = fieldValue,
+                        onValueChange = { next ->
+                            fieldValue = next
+                            onValueChange(next.text)
+                        },
+                        enabled = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focusState ->
+                                if (textFieldFocused != focusState.isFocused) {
+                                    textFieldFocused = focusState.isFocused
+                                }
+                            },
+                        textStyle = composerTextStyle,
+                        maxLines = 5,
+                        onTextLayout = { textLayoutResult ->
+                            val lineCount = textLayoutResult.lineCount.coerceIn(1, 5)
+                            if (measuredTextLineCount != lineCount) {
+                                measuredTextLineCount = lineCount
                             }
-                            BasicTextField(
-                                value = fieldValue,
-                                onValueChange = { next ->
-                                    fieldValue = next
-                                    onValueChange(next.text)
-                                },
-                                enabled = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onFocusChanged { focusState ->
-                                        if (textFieldFocused != focusState.isFocused) {
-                                            textFieldFocused = focusState.isFocused
-                                        }
-                                    },
-                                textStyle = composerTextStyle,
-                                maxLines = 5,
-                                onTextLayout = { textLayoutResult ->
-                                    val lineCount = textLayoutResult.lineCount.coerceIn(1, 5)
-                                    if (measuredTextLineCount != lineCount) {
-                                        measuredTextLineCount = lineCount
-                                    }
-                                    val visibleLineBottom = textLayoutResult.getLineBottom(lineCount - 1)
-                                    val visibleLineTop = textLayoutResult.getLineTop(0)
-                                    val textHeight = with(density) {
-                                        (visibleLineBottom - visibleLineTop).toDp()
-                                    }
-                                    if (measuredTextHeight != textHeight) {
-                                        measuredTextHeight = textHeight
-                                    }
-                                },
-                                cursorBrush = SolidColor(AetherOnSurface),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        if (showPauseButton) {
-                            ComposerPauseButton(
-                                onClick = onPauseGeneration,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                        }
-                        if (showSubmitButton) {
-                            Box {
-                                ComposerSubmitButton(
-                                    hasDraft = hasDraft,
-                                    canSendDraft = canSendDraft,
-                                    isSending = isSending,
-                                    onClick = {
-                                        if (!hasDraft || !canSendDraft) return@ComposerSubmitButton
-                                        if (isSending) {
-                                            followUpMenuExpanded = true
-                                        } else {
-                                            performComposerSendHaptic(view)
-                                            onSend()
-                                        }
-                                    },
-                                )
-                                if (isSending && (followUpMenuVisibility.currentState || followUpMenuVisibility.targetState)) {
-                                    Popup(
-                                        alignment = Alignment.BottomEnd,
-                                        offset = with(density) {
-                                            IntOffset(0, -12.dp.roundToPx())
+                            val visibleLineBottom = textLayoutResult.getLineBottom(lineCount - 1)
+                            val visibleLineTop = textLayoutResult.getLineTop(0)
+                            val textHeight = with(density) {
+                                (visibleLineBottom - visibleLineTop).toDp()
+                            }
+                            if (measuredTextHeight != textHeight) {
+                                measuredTextHeight = textHeight
+                            }
+                        },
+                        cursorBrush = SolidColor(AetherOnSurface),
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                if (showMicButton) {
+                    GhostIconKey(
+                        icon = LucideIcons.Mic,
+                        contentDescription = "语音输入",
+                        onClick = {
+                            Toast.makeText(context, "语音输入即将上线", Toast.LENGTH_SHORT).show()
+                        },
+                        buttonSize = 38.dp,
+                        iconSize = 21.dp,
+                        tint = AetherOnSurface,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                Box {
+                    val actionDescription = when (composerActionState) {
+                        ComposerActionState.Voice -> "语音模式"
+                        ComposerActionState.Stop -> "停止生成"
+                        ComposerActionState.SendFollowUp -> stringResource(R.string.common_send_follow_up)
+                        ComposerActionState.Send, ComposerActionState.Disabled -> stringResource(R.string.common_send)
+                    }
+                    ComposerActionKey(
+                        state = composerActionState,
+                        contentDescription = actionDescription,
+                        onClick = {
+                            when (composerActionState) {
+                                ComposerActionState.Voice -> {
+                                    Toast.makeText(context, "语音模式即将上线", Toast.LENGTH_SHORT).show()
+                                }
+                                ComposerActionState.Stop -> {
+                                    onPauseGeneration()
+                                }
+                                ComposerActionState.Send -> {
+                                    performComposerSendHaptic(view)
+                                    onSend()
+                                }
+                                ComposerActionState.SendFollowUp -> {
+                                    followUpMenuExpanded = true
+                                }
+                                ComposerActionState.Disabled -> Unit
+                            }
+                        },
+                    )
+                    if (isSending && (followUpMenuVisibility.currentState || followUpMenuVisibility.targetState)) {
+                        Popup(
+                            alignment = Alignment.BottomEnd,
+                            offset = with(density) {
+                                IntOffset(0, -12.dp.roundToPx())
+                            },
+                            onDismissRequest = { followUpMenuExpanded = false },
+                            properties = PopupProperties(
+                                focusable = true,
+                                dismissOnBackPress = true,
+                                dismissOnClickOutside = true,
+                            ),
+                        ) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visibleState = followUpMenuVisibility,
+                                enter = fadeIn() +
+                                    scaleIn(
+                                        initialScale = 0.92f,
+                                        transformOrigin = TransformOrigin(1f, 1f),
+                                    ) +
+                                    slideInVertically(initialOffsetY = { it / 10 }),
+                                exit = fadeOut() +
+                                    scaleOut(
+                                        targetScale = 0.96f,
+                                        transformOrigin = TransformOrigin(1f, 1f),
+                                    ) +
+                                    slideOutVertically(targetOffsetY = { it / 12 }),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(min = 252.dp, max = 284.dp)
+                                        .shadow(18.dp, RoundedCornerShape(22.dp), ambientColor = AetherShadowColor, spotColor = AetherShadowColor)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(AetherSurface)
+                                        .border(0.5.dp, AetherHairline, RoundedCornerShape(22.dp))
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    ComposerPlusMenuRow(
+                                        title = stringResource(R.string.branch_steer_current_run),
+                                        icon = LucideIcons.Sparkle,
+                                        onClick = {
+                                            followUpMenuExpanded = false
+                                            onSteerFollowUp()
                                         },
-                                        onDismissRequest = { followUpMenuExpanded = false },
-                                        properties = PopupProperties(
-                                            focusable = true,
-                                            dismissOnBackPress = true,
-                                            dismissOnClickOutside = true,
-                                        ),
-                                    ) {
-                                        androidx.compose.animation.AnimatedVisibility(
-                                            visibleState = followUpMenuVisibility,
-                                            enter = fadeIn() +
-                                                scaleIn(
-                                                    initialScale = 0.92f,
-                                                    transformOrigin = TransformOrigin(1f, 1f),
-                                                ) +
-                                                slideInVertically(initialOffsetY = { it / 10 }),
-                                            exit = fadeOut() +
-                                                scaleOut(
-                                                    targetScale = 0.96f,
-                                                    transformOrigin = TransformOrigin(1f, 1f),
-                                                ) +
-                                                slideOutVertically(targetOffsetY = { it / 12 }),
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .widthIn(min = 252.dp, max = 284.dp)
-                                                    .shadow(20.dp, RoundedCornerShape(30.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-                                                    .clip(RoundedCornerShape(30.dp))
-                                                    .background(AetherSurface)
-                                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                            ) {
-                                                ComposerPlusMenuRow(
-                                                    title = stringResource(R.string.branch_steer_current_run),
-                                                    icon = Icons.Rounded.AutoAwesome,
-                                                    iconTint = Color(0xFF8D6C2F),
-                                                    iconContainerColor = Color(0xFFFFF3DE),
-                                                    onClick = {
-                                                        followUpMenuExpanded = false
-                                                        onSteerFollowUp()
-                                                    },
-                                                )
-                                                ComposerPlusMenuRow(
-                                                    title = stringResource(R.string.branch_queue_next_turn),
-                                                    icon = Icons.Rounded.ArrowUpward,
-                                                    iconTint = Color(0xFF2F6DA3),
-                                                    iconContainerColor = Color(0xFFEAF2FF),
-                                                    onClick = {
-                                                        followUpMenuExpanded = false
-                                                        onQueueFollowUp()
-                                                    },
-                                                )
-                                            }
-                                        }
-                                    }
+                                    )
+                                    ComposerPlusMenuRow(
+                                        title = stringResource(R.string.branch_queue_next_turn),
+                                        icon = LucideIcons.ArrowUp,
+                                        onClick = {
+                                            followUpMenuExpanded = false
+                                            onQueueFollowUp()
+                                        },
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-
-            Box(
-                modifier = Modifier.align(plusButtonAlignment)
-            ) {
-                Box(
+            if (hasComposerActionTray) {
+                Row(
                     modifier = Modifier
-                        .size(48.dp)
-                        .shadow(plusShadowElevation, CircleShape, ambientColor = ChatGptControlShadow, spotColor = ChatGptControlShadow)
-                        .clip(CircleShape)
-                        .background(if (plusSeparated) AetherSurface else Color.Transparent)
-                        .clickable(onClick = { attachmentMenuExpanded = !attachmentMenuExpanded }),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 8.dp, end = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.chat_add_attachment_or_tool),
-                        tint = AetherOnSurface,
-                        modifier = Modifier.size(27.dp),
-                    )
-                }
-
-                if (attachmentMenuVisibility.currentState || attachmentMenuVisibility.targetState) {
-                    Popup(
-                        alignment = Alignment.BottomStart,
-                        offset = with(density) {
-                            IntOffset(0, -42.dp.roundToPx())
-                        },
-                        onDismissRequest = { attachmentMenuExpanded = false },
-                        properties = PopupProperties(
-                            focusable = true,
-                            dismissOnBackPress = true,
-                            dismissOnClickOutside = true,
-                        ),
-                    ) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visibleState = attachmentMenuVisibility,
-                            enter = fadeIn() +
-                                scaleIn(
-                                    initialScale = 0.92f,
-                                    transformOrigin = TransformOrigin(0f, 1f),
-                                ) +
-                                slideInVertically(initialOffsetY = { it / 10 }),
-                            exit = fadeOut() +
-                                scaleOut(
-                                    targetScale = 0.96f,
-                                    transformOrigin = TransformOrigin(0f, 1f),
-                                ) +
-                                slideOutVertically(targetOffsetY = { it / 12 }),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .widthIn(min = 284.dp, max = 304.dp)
-                                    .shadow(20.dp, RoundedCornerShape(30.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-                                    .clip(RoundedCornerShape(30.dp))
-                                    .background(AetherSurface),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .heightIn(max = ComposerPlusMenuMaxHeight)
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    ComposerPlusMenuRow(
-                                        title = stringResource(R.string.chat_photos),
-                                        icon = Icons.Rounded.Image,
-                                        iconTint = Color(0xFF4E8D5A),
-                                        iconContainerColor = AetherSurfaceHigh,
-                                        onClick = {
-                                            runAfterAttachmentMenuDismiss(onPickImages)
-                                        },
-                                    )
-                                    ComposerPlusMenuRow(
-                                        title = stringResource(R.string.chat_files),
-                                        icon = Icons.Rounded.AttachFile,
-                                        iconTint = AetherOnSurface,
-                                        iconContainerColor = AetherSurfaceHigh,
-                                        onClick = {
-                                            runAfterAttachmentMenuDismiss(onPickFiles)
-                                        },
-                                    )
-                                    if (agentModeAvailable || chromeAvailable || availableSkills.isNotEmpty() || availableMcpServers.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                    }
-                                    if (agentModeAvailable) {
-                                        ComposerPlusMenuRow(
-                                            title = stringResource(R.string.agent_mode_label),
-                                            icon = LucideIcons.MousePointer2,
-                                            selected = agentModeSelected,
-                                            iconTint = Color(0xFF6D5CFF),
-                                            iconContainerColor = AetherSurfaceHigh,
-                                            onClick = {
-                                                runAfterAttachmentMenuDismiss {
-                                                    onToggleAgentModeSelected()
-                                                }
-                                            },
-                                        )
-                                    }
-                                    if (chromeAvailable) {
-                                        ComposerPlusMenuRow(
-                                            title = stringResource(R.string.chrome_label),
-                                            icon = Icons.Rounded.Public,
-                                            selected = chromeSelected,
-                                            iconTint = Color(0xFF2F6DA3),
-                                            iconContainerColor = AetherSurfaceHigh,
-                                            onClick = {
-                                                runAfterAttachmentMenuDismiss {
-                                                    onSetChromeSelected(!chromeSelected)
-                                                }
-                                            },
-                                        )
-                                    }
-                                    AetherExtensionComponentHost(
-                                        target = AetherExtensionComponentChatComposerSkillPicker,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        availableSkills.forEach { skill ->
-                                            val selected = selectedSkillSet.contains(skill.id)
-                                            ComposerPlusMenuRow(
-                                                title = skill.quickActionLabel(),
-                                                icon = skill.composerIcon(),
-                                                selected = selected,
-                                                iconTint = skill.composerIconTint(),
-                                                iconContainerColor = AetherSurfaceHigh,
-                                                onClick = {
-                                                    runAfterAttachmentMenuDismiss {
-                                                        onSetSkillSelected(skill.id, !selected)
-                                                    }
-                                                },
-                                            )
-                                        }
-                                    }
-                                    availableMcpServers.forEach { server ->
-                                        val selected = selectedMcpServerSet.contains(server.id)
-                                        val isStdIo = server.transport is McpTransportConfig.StdIo
-                                        ComposerPlusMenuRow(
-                                            title = server.quickActionLabel(),
-                                            icon = if (isStdIo) Icons.Rounded.Terminal else Icons.Rounded.Cloud,
-                                            selected = selected,
-                                            iconTint = if (isStdIo) Color(0xFF2F6DA3) else Color(0xFF2A9C9A),
-                                            iconContainerColor = AetherSurfaceHigh,
-                                            onClick = {
-                                                runAfterAttachmentMenuDismiss {
-                                                    onSetMcpServerSelected(server.id, !selected)
-                                                }
-                                            },
-                                        )
-                                    }
-                                    extensionUiController?.snapshot?.composerMenuItems.orEmpty().forEach { item ->
-                                        ComposerPlusMenuRow(
-                                            title = item.title,
-                                            icon = Icons.Rounded.Extension,
-                                            selected = item.selected,
-                                            iconTint = AetherPrimary,
-                                            iconContainerColor = AetherSurfaceHigh,
-                                            onClick = {
-                                                runAfterAttachmentMenuDismiss {
-                                                    extensionUiController?.onAction?.invoke(
-                                                        item.extensionId,
-                                                        item.action.ifBlank { item.localId },
-                                                        item.args,
-                                                    )
-                                                }
-                                            },
-                                        )
-                                    }
-                                    AetherExtensionSlot(AetherExtensionSlotChatComposerPlusMenu)
-                                }
-                            }
-                        }
+                    if (webSearchEnabled) {
+                        ComposerActionChip(
+                            label = if (webSearchConfigured) "搜索" else "搜索（需配Key）",
+                            icon = LucideIcons.Globe,
+                            onRemove = onToggleWebSearch,
+                        )
+                    }
+                    if (thinkingActive) {
+                        ComposerActionChip(
+                            label = "深度思考",
+                            icon = LucideIcons.Lightbulb,
+                            onRemove = onToggleThinking,
+                        )
                     }
                 }
             }
         }
     }
-}
 
-@Composable
-private fun ComposerPauseButton(
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(ChatGptPurple)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = 0.5.dp)
-                .size(11.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(Color.White)
-        )
+    // ChatGPT-style ModalBottomSheet for '+' attachments & tools
+    if (attachmentSheetOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { attachmentSheetOpen = false },
+            sheetState = sheetState,
+            containerColor = AetherSurface,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            scrimColor = AetherScrim,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 14.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(AetherHairline),
+                )
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // Top 3 ChatGPT media tiles: 相机 / 照片 / 文件
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ComposerPlusQuickTile(
+                        label = "相机",
+                        icon = LucideIcons.Camera,
+                        onClick = {
+                            runAfterAttachmentSheetDismiss {
+                                Toast.makeText(context, "拍照上传即将上线", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ComposerPlusQuickTile(
+                        label = "照片",
+                        icon = LucideIcons.Image,
+                        onClick = { runAfterAttachmentSheetDismiss(onPickImages) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ComposerPlusQuickTile(
+                        label = "文件",
+                        icon = LucideIcons.Paperclip,
+                        onClick = { runAfterAttachmentSheetDismiss(onPickFiles) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    thickness = 0.5.dp,
+                    color = AetherDivider,
+                )
+
+                ComposerPlusMenuRow(
+                    title = "创建图片",
+                    icon = LucideIcons.ImagePlus,
+                    onClick = {
+                        runAfterAttachmentSheetDismiss { onValueChange("帮我画一张：") }
+                    },
+                )
+                ComposerPlusMenuRow(
+                    title = if (webSearchConfigured) "联网搜索" else "联网搜索（需配置 Key）",
+                    icon = LucideIcons.Globe,
+                    selected = webSearchEnabled,
+                    onClick = {
+                        runAfterAttachmentSheetDismiss {
+                            if (!webSearchConfigured && !webSearchEnabled) {
+                                Toast.makeText(context, "请先在 设置 → 联网搜索与配图 中填入搜索 API Key", Toast.LENGTH_LONG).show()
+                                onOpenSearchSettings()
+                            } else {
+                                onToggleWebSearch()
+                            }
+                        }
+                    },
+                )
+                ComposerPlusMenuRow(
+                    title = "深度思考",
+                    icon = LucideIcons.Lightbulb,
+                    selected = thinkingActive,
+                    onClick = { runAfterAttachmentSheetDismiss(onToggleThinking) },
+                )
+                ComposerPlusMenuRow(
+                    title = "深度研究",
+                    icon = LucideIcons.Telescope,
+                    onClick = {
+                        runAfterAttachmentSheetDismiss {
+                            Toast.makeText(context, "深度研究模式即将上线", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+                ComposerPlusMenuRow(
+                    title = "内置浏览器",
+                    icon = LucideIcons.AppWindow,
+                    onClick = { runAfterAttachmentSheetDismiss(onOpenBrowser) },
+                )
+                ComposerPlusMenuRow(
+                    title = "画布与文档",
+                    icon = LucideIcons.FileText,
+                    onClick = {
+                        runAfterAttachmentSheetDismiss { onValueChange("帮我生成一份文档：") }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -3084,680 +2782,38 @@ private fun performComposerSendHaptic(view: View) {
 }
 
 @Composable
-private fun ComposerSubmitButton(
-    hasDraft: Boolean,
-    canSendDraft: Boolean,
-    isSending: Boolean,
-    onClick: () -> Unit,
-) {
-    val enabled = hasDraft && canSendDraft
-    val buttonColor = if (enabled) {
-        ChatGptPurple
-    } else {
-        AetherSurfaceHigher
-    }
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(buttonColor)
-            .clickable(
-                enabled = enabled,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.ArrowUpward,
-            contentDescription = if (isSending) {
-                stringResource(R.string.common_send_follow_up)
-            } else {
-                stringResource(R.string.common_send)
-            },
-            tint = Color.White,
-            modifier = Modifier.size(21.dp),
-        )
-    }
-}
-
-@Composable
-private fun ComposerActionTray(
-    modifier: Modifier = Modifier,
-    skills: List<InstalledSkill>,
-    mcpServers: List<McpServerConfig>,
-    agentModeSelected: Boolean,
-    chromeSelected: Boolean,
-    onRemoveSkill: (String) -> Unit,
-    onRemoveMcpServer: (String) -> Unit,
-    onRemoveAgentMode: () -> Unit,
-    onRemoveChrome: () -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(end = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (agentModeSelected) {
-            ComposerActionChip(
-                label = stringResource(R.string.agent_mode_label),
-                icon = LucideIcons.MousePointer2,
-                onRemove = onRemoveAgentMode,
-            )
-        }
-        if (chromeSelected) {
-            ComposerActionChip(
-                label = stringResource(R.string.chrome_label),
-                icon = Icons.Rounded.Public,
-                onRemove = onRemoveChrome,
-            )
-        }
-        skills.forEach { skill ->
-            ComposerActionChip(
-                label = skill.quickActionLabel(),
-                icon = skill.composerIcon(),
-                iconTint = skill.composerIconTint(),
-                onRemove = { onRemoveSkill(skill.id) },
-            )
-        }
-        mcpServers.forEach { server ->
-            ComposerActionChip(
-                label = server.quickActionLabel(),
-                icon = if (server.transport is McpTransportConfig.StdIo) {
-                    Icons.Rounded.Terminal
-                } else {
-                    Icons.Rounded.Cloud
-                },
-                onRemove = { onRemoveMcpServer(server.id) },
-            )
-        }
-    }
-}
-
-private fun InstalledSkill.composerIcon(): ImageVector =
-    if (id == CreateExtensionSkillId) Icons.Rounded.LibraryAdd else Icons.Rounded.Extension
-
-private fun InstalledSkill.composerIconTint(): Color =
-    if (id == CreateExtensionSkillId) AetherPrimary else Color(0xFF9C6B2F)
-
-@Composable
-private fun AgentModePreviewPanel(
-    displayState: AgentModeDisplayState,
-    toolInvocation: ChatToolInvocation?,
-    label: String? = null,
-    contentDescription: String? = null,
-    pendingText: String? = null,
-    useLiveSurface: Boolean = true,
-    overlayText: String = "",
-    workspaceDirectory: String = "",
-    allowRootImageRead: Boolean = false,
-    onOpenLink: (String) -> Unit = {},
-    onAttachSurface: (Surface) -> Unit,
-    onDetachSurface: (Surface) -> Unit,
-) {
-    val resolvedLabel = label ?: stringResource(R.string.settings_virtual_display)
-    val resolvedContentDescription =
-        contentDescription ?: stringResource(R.string.chat_agent_mode_virtual_display)
-    val resolvedPendingText =
-        pendingText ?: stringResource(R.string.chat_agent_mode_preview_pending)
-    // Fullscreen is an explicit, foreground-only action, never restored from saved UI state.
-    var fullscreen by remember { mutableStateOf(false) }
-    var showFullscreenButton by remember { mutableStateOf(false) }
-    val previewLifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(previewLifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                fullscreen = false
-                showFullscreenButton = false
-            }
-        }
-        previewLifecycle.addObserver(observer)
-        onDispose { previewLifecycle.removeObserver(observer) }
-    }
-    val bitmap = remember(displayState.latestPreviewPath, displayState.lastUpdatedMillis) {
-        displayState.latestPreviewPath
-            .takeIf { it.isNotBlank() }
-            ?.let { BitmapFactory.decodeFile(it) }
-    }
-    LaunchedEffect(displayState.isActive, bitmap) {
-        if (!displayState.isActive && bitmap == null) {
-            fullscreen = false
-            showFullscreenButton = false
-        }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(24.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-            .clip(RoundedCornerShape(24.dp))
-            .background(AetherSurface)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (toolInvocation != null) {
-            AgentModePreviewToolStatus(toolInvocation = toolInvocation)
-        } else {
-            AgentModePreviewHeader(
-                displayState = displayState,
-                label = resolvedLabel,
-                isChrome = !useLiveSurface,
-            )
-        }
-        if (displayState.isActive || bitmap != null) {
-            if (!fullscreen) {
-                AgentModePreviewViewport(
-                    displayState = displayState,
-                    bitmap = bitmap,
-                    contentDescription = resolvedContentDescription,
-                    useLiveSurface = useLiveSurface,
-                    overlayText = overlayText,
-                    workspaceDirectory = workspaceDirectory,
-                    allowRootImageRead = allowRootImageRead,
-                    onOpenLink = onOpenLink,
-                    onAttachSurface = onAttachSurface,
-                    onDetachSurface = onDetachSurface,
-                    modifier = Modifier.fillMaxWidth().height(280.dp)
-                        .clip(RoundedCornerShape(18.dp)).clickable { showFullscreenButton = !showFullscreenButton },
-                )
-            } else {
-                // Only one live Surface/WebView exists at a time.
-                Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.agent_mode_fullscreen), color = AetherOnSurfaceVariant)
-                }
-            }
-            if (showFullscreenButton && !fullscreen) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomEnd) {
-                TextButton(onClick = { fullscreen = true }) {
-                    Text(stringResource(R.string.agent_mode_fullscreen))
-                }
-            }
-        } else {
-            Text(
-                text = resolvedPendingText,
-                style = MaterialTheme.typography.bodySmall,
-                color = AetherOnSurfaceVariant,
-            )
-        }
-    }
-    if (fullscreen && (displayState.isActive || bitmap != null)) {
-        AgentModeFullscreenPreview(
-            displayState = displayState,
-            bitmap = bitmap,
-            contentDescription = resolvedContentDescription,
-            useLiveSurface = useLiveSurface,
-            overlayText = overlayText,
-            workspaceDirectory = workspaceDirectory,
-            allowRootImageRead = allowRootImageRead,
-            onOpenLink = onOpenLink,
-            onAttachSurface = onAttachSurface,
-            onDetachSurface = onDetachSurface,
-            onDismiss = { fullscreen = false },
-        )
-    }
-
-}
-
-
-@Composable
-private fun AgentModePreviewViewport(
-    displayState: AgentModeDisplayState,
-    bitmap: android.graphics.Bitmap?,
-    contentDescription: String,
-    useLiveSurface: Boolean,
-    overlayText: String,
-    workspaceDirectory: String,
-    allowRootImageRead: Boolean,
-    onOpenLink: (String) -> Unit,
-    onAttachSurface: (Surface) -> Unit,
-    onDetachSurface: (Surface) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    BoxWithConstraints(
-        modifier = modifier.background(agentModePreviewBackdropBrush()),
-        contentAlignment = Alignment.Center,
-    ) {
-        val ratio = displayState.width.coerceAtLeast(1).toFloat() / displayState.height.coerceAtLeast(1)
-        val availableWidth = (maxWidth - 20.dp).coerceAtLeast(1.dp)
-        val availableHeight = (maxHeight - 20.dp).coerceAtLeast(1.dp)
-        val previewWidth = minOf(availableWidth, availableHeight * ratio)
-        val previewHeight = previewWidth / ratio
-        var previewSize by remember { mutableStateOf(IntSize.Zero) }
-        val density = LocalDensity.current
-        val imagePaddingPx = with(density) { 10.dp.toPx() }
-        val cursorOffset = remember(
-            previewSize,
-            displayState.width,
-            displayState.height,
-            displayState.cursorX,
-            displayState.cursorY,
-        ) {
-            resolveAgentModeCursorOffset(
-                previewSize = previewSize,
-                imagePaddingPx = imagePaddingPx,
-                displayWidth = displayState.width,
-                displayHeight = displayState.height,
-                cursorX = displayState.cursorX,
-                cursorY = displayState.cursorY,
-            )
-        }
-        val animationDurationMillis = displayState.cursorAnimationDurationMillis.coerceIn(80, 1_200)
-        val animatedCursorOffset by animateIntOffsetAsState(
-            targetValue = cursorOffset,
-            animationSpec = tween(durationMillis = animationDurationMillis, easing = ChatGptMotionEasing),
-            label = "agent_mode_cursor_offset",
-        )
-        if (displayState.isActive && useLiveSurface) {
-            // Replace listeners capturing old buffer dimensions after a display recreation.
-            key(displayState.displayId, displayState.width, displayState.height) {
-                AgentModeLivePreviewSurface(
-                    displayState = displayState,
-                    onAttachSurface = onAttachSurface,
-                    onDetachSurface = onDetachSurface,
-                    modifier = Modifier
-                        .size(previewWidth, previewHeight)
-                        .clip(RoundedCornerShape(14.dp)),
-                )
-            }
-        } else if (displayState.isActive && !useLiveSurface) {
-            PlatformWebView(
-                url = AlpineChromeViewerUrl,
-                scrollEnabled = false,
-                modifier = Modifier
-                    .size(previewWidth, previewHeight)
-                    .clip(RoundedCornerShape(14.dp)),
-            )
-        } else if (bitmap != null) {
-            Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = contentDescription,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(10.dp)
-                .clip(RoundedCornerShape(14.dp)),
-                contentScale = ContentScale.Fit,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .onSizeChanged { previewSize = it },
-        ) {
-            AgentModeCursor(
-                modifier = Modifier
-                    .offset {
-                        val tipInsetPx = with(density) { 5.dp.roundToPx() }
-                        IntOffset(animatedCursorOffset.x - tipInsetPx, animatedCursorOffset.y - tipInsetPx)
-                    }
-                    .size(30.dp),
-            )
-            if (overlayText.isNotBlank()) {
-                val bubbleOffset = remember(
-                    cursorOffset,
-                    previewSize,
-                    density,
-                ) {
-                    resolveAgentModeBubbleOffset(
-                        cursorOffset = cursorOffset,
-                        previewSize = previewSize,
-                        density = density,
-                    )
-                }
-                val animatedBubbleOffset by animateIntOffsetAsState(
-                    targetValue = bubbleOffset,
-                    animationSpec = tween(durationMillis = animationDurationMillis, easing = ChatGptMotionEasing),
-                    label = "agent_mode_bubble_offset",
-                )
-                AgentModeCursorTextBubble(
-                    text = overlayText,
-                    workspaceDirectory = workspaceDirectory,
-                    allowRootImageRead = allowRootImageRead,
-                    onOpenLink = onOpenLink,
-                    modifier = Modifier.offset { animatedBubbleOffset },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AgentModeFullscreenPreview(
-    displayState: AgentModeDisplayState,
-    bitmap: android.graphics.Bitmap?,
-    contentDescription: String,
-    useLiveSurface: Boolean,
-    overlayText: String,
-    workspaceDirectory: String,
-    allowRootImageRead: Boolean,
-    onOpenLink: (String) -> Unit,
-    onAttachSurface: (Surface) -> Unit,
-    onDetachSurface: (Surface) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        DisposableEffect(window) {
-            @Suppress("DEPRECATION")
-            val previousVisibility = window?.decorView?.systemUiVisibility
-            @Suppress("DEPRECATION")
-            window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            onDispose {
-                @Suppress("DEPRECATION")
-                if (previousVisibility != null) window?.decorView?.systemUiVisibility = previousVisibility
-            }
-        }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AgentModePreviewViewport(
-                displayState = displayState,
-                bitmap = bitmap,
-                contentDescription = contentDescription,
-                useLiveSurface = useLiveSurface,
-                overlayText = overlayText,
-                workspaceDirectory = workspaceDirectory,
-                allowRootImageRead = allowRootImageRead,
-                onOpenLink = onOpenLink,
-                onAttachSurface = onAttachSurface,
-                onDetachSurface = onDetachSurface,
-                modifier = Modifier.fillMaxSize(),
-            )
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
-            ) {
-                Text(stringResource(R.string.agent_mode_exit_fullscreen), color = Color.White)
-            }
-        }
-    }
-}
-
-@Composable
-private fun AgentModeLivePreviewSurface(
-    displayState: AgentModeDisplayState,
-    onAttachSurface: (Surface) -> Unit,
-    onDetachSurface: (Surface) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val latestOnAttachSurface by rememberUpdatedState(onAttachSurface)
-    val latestOnDetachSurface by rememberUpdatedState(onDetachSurface)
-    var attachedSurface by remember { mutableStateOf<Surface?>(null) }
-
-    fun fixedWidth() = displayState.width.coerceAtLeast(1)
-    fun fixedHeight() = displayState.height.coerceAtLeast(1)
-    fun attach(surfaceTexture: SurfaceTexture?) {
-        if (surfaceTexture == null || attachedSurface?.isValid == true) return
-        surfaceTexture.setDefaultBufferSize(fixedWidth(), fixedHeight())
-        val surface = Surface(surfaceTexture)
-        attachedSurface = surface
-        latestOnAttachSurface(surface)
-    }
-
-    fun detach() {
-        val surface = attachedSurface ?: return
-        attachedSurface = null
-        latestOnDetachSurface(surface)
-        surface.release()
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            detach()
-        }
-    }
-
-    AndroidView(
-        modifier = modifier.background(Color.Black),
-        factory = { context ->
-            TextureView(context).apply {
-                isOpaque = true
-                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    override fun onSurfaceTextureAvailable(
-                        surfaceTexture: SurfaceTexture,
-                        width: Int,
-                        height: Int,
-                    ) {
-                        attach(surfaceTexture)
-                    }
-
-                    override fun onSurfaceTextureSizeChanged(
-                        surfaceTexture: SurfaceTexture,
-                        width: Int,
-                        height: Int,
-                    ) {
-                        surfaceTexture.setDefaultBufferSize(fixedWidth(), fixedHeight())
-                    }
-
-                    override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
-                        detach()
-                        return true
-                    }
-
-                    override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
-                }
-            }
-        },
-        update = { view ->
-            view.surfaceTexture?.setDefaultBufferSize(fixedWidth(), fixedHeight())
-            if (displayState.isActive) {
-                attach(view.surfaceTexture)
-            }
-        },
-    )
-}
-
-@Composable
-private fun AgentModeCursor(
-    modifier: Modifier = Modifier,
-) {
-    Image(
-        painter = painterResource(R.drawable.mouse_pointer_2_white_fill),
-        contentDescription = null,
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun AgentModeCursorTextBubble(
-    text: String,
-    workspaceDirectory: String,
-    allowRootImageRead: Boolean,
-    onOpenLink: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scrollState = rememberScrollState()
-    LaunchedEffect(text, scrollState.maxValue) {
-        if (scrollState.maxValue > 0) {
-            scrollState.scrollTo(scrollState.maxValue)
-        }
-    }
-    Box(
-        modifier = modifier
-            .widthIn(max = 320.dp)
-            .shadow(18.dp, RoundedCornerShape(12.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-            .clip(RoundedCornerShape(12.dp))
-            .background(AetherSurface)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .heightIn(max = 104.dp)
-                .verticalScroll(scrollState),
-        ) {
-            StreamingMarkdownContent(
-                markdown = text,
-                workspaceDirectory = workspaceDirectory,
-                allowRootImageRead = allowRootImageRead,
-                onLinkClick = onOpenLink,
-            )
-        }
-    }
-}
-
-private fun resolveAgentModeCursorOffset(
-    previewSize: IntSize,
-    imagePaddingPx: Float,
-    displayWidth: Int,
-    displayHeight: Int,
-    cursorX: Int?,
-    cursorY: Int?,
-): IntOffset {
-    if (previewSize.width <= 0 || previewSize.height <= 0) return IntOffset.Zero
-    val contentWidth = (previewSize.width - imagePaddingPx * 2f).coerceAtLeast(1f)
-    val contentHeight = (previewSize.height - imagePaddingPx * 2f).coerceAtLeast(1f)
-    val sourceWidth = displayWidth.coerceAtLeast(1)
-    val sourceHeight = displayHeight.coerceAtLeast(1)
-    val scale = minOf(contentWidth / sourceWidth, contentHeight / sourceHeight)
-    val renderedWidth = sourceWidth * scale
-    val renderedHeight = sourceHeight * scale
-    val renderedLeft = imagePaddingPx + (contentWidth - renderedWidth) / 2f
-    val renderedTop = imagePaddingPx + (contentHeight - renderedHeight) / 2f
-    val cursorFractionX = cursorX?.let { it.toFloat() / sourceWidth } ?: 0.58f
-    val cursorFractionY = cursorY?.let { it.toFloat() / sourceHeight } ?: 0.56f
-    return IntOffset(
-        x = (renderedLeft + renderedWidth * cursorFractionX.coerceIn(0f, 1f)).roundToInt(),
-        y = (renderedTop + renderedHeight * cursorFractionY.coerceIn(0f, 1f)).roundToInt(),
-    )
-}
-
-private fun resolveAgentModeBubbleOffset(
-    cursorOffset: IntOffset,
-    previewSize: IntSize,
-    density: androidx.compose.ui.unit.Density,
-): IntOffset {
-    val bubbleMaxWidthPx = with(density) { 320.dp.roundToPx() }
-    val bubbleMaxHeightPx = with(density) { 128.dp.roundToPx() }
-    val horizontalGapPx = with(density) { 34.dp.roundToPx() }
-    val verticalGapPx = with(density) { 34.dp.roundToPx() }
-    val edgePaddingPx = with(density) { 8.dp.roundToPx() }
-    val targetY = if (cursorOffset.y < previewSize.height / 2) {
-        cursorOffset.y + verticalGapPx
-    } else {
-        cursorOffset.y - verticalGapPx - bubbleMaxHeightPx
-    }
-    return IntOffset(
-        x = (cursorOffset.x + horizontalGapPx).coerceIn(
-            edgePaddingPx,
-            (previewSize.width - bubbleMaxWidthPx - edgePaddingPx).coerceAtLeast(edgePaddingPx),
-        ),
-        y = targetY.coerceIn(
-            edgePaddingPx,
-            (previewSize.height - edgePaddingPx).coerceAtLeast(edgePaddingPx),
-        ),
-    )
-}
-
-@Composable
-private fun AgentModePreviewHeader(
-    displayState: AgentModeDisplayState,
+private fun ComposerPlusQuickTile(
     label: String,
-    isChrome: Boolean,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = modifier
+            .height(88.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(AetherMessageBubble)
+            .clickable(onClick = onClick)
+            .padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = if (isChrome) Icons.Rounded.Public else LucideIcons.MousePointer2,
-            contentDescription = null,
-            tint = Color(0xFF6D5CFF),
-            modifier = Modifier.size(16.dp),
+            imageVector = icon,
+            contentDescription = label,
+            tint = AetherOnSurface,
+            modifier = Modifier.size(24.dp),
         )
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal,
+            ),
             color = AetherOnSurface,
         )
-        if (displayState.isLivePreviewActive) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xFFE5F8EE))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF20A564)),
-                )
-                Text(
-                    text = stringResource(R.string.chat_live),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                    color = Color(0xFF137A49),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        Text(
-            text = displayState.displayId?.let {
-                stringResource(R.string.agent_mode_display_id, it)
-            } ?: stringResource(R.string.chat_standby),
-            style = MaterialTheme.typography.labelSmall,
-            color = AetherOnSurfaceVariant,
-        )
     }
-}
-
-@Composable
-private fun AgentModePreviewToolStatus(
-    toolInvocation: ChatToolInvocation,
-) {
-    val label = formatPendingAgentModeToolLabel(toolInvocation)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(AetherSurfaceHigh)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(
-            imageVector = when (toolInvocation.toolName.lowercase()) {
-                "agent_display" -> LucideIcons.MousePointer2
-                "chrome", "browser" -> Icons.Rounded.Public
-                else -> Icons.Rounded.AutoAwesome
-            },
-            contentDescription = null,
-            tint = Color(0xFF5D7CFF),
-            modifier = Modifier.size(16.dp),
-        )
-        if (toolInvocation.isRunning) {
-            ShimmerStatusText(
-                text = label,
-                modifier = Modifier.weight(1f),
-                travelDurationMillis = 2600,
-                pauseDurationMillis = 900,
-            )
-        } else {
-            Text(
-                text = label,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = AetherOnSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun formatPendingAgentModeToolLabel(toolInvocation: ChatToolInvocation): String {
-    val arguments = parseJsonObject(toolInvocation.argumentsJson)
-    return formatPendingToolTitle(
-        toolName = toolInvocation.toolName,
-        isRunning = toolInvocation.isRunning,
-        arguments = arguments,
-    )
 }
 
 @Composable
@@ -3766,9 +2822,6 @@ private fun formatPendingToolTitle(
     isRunning: Boolean,
     arguments: JSONObject?,
 ): String {
-    val context = LocalContext.current
-    (context.applicationContext as? com.zhousl.aether.AetherApplication)?.runtime?.modKernel?.toolTitles
-        ?.titleFor(toolName, isRunning)?.let { return it }
     return when (toolName.lowercase()) {
     "bash" -> toolStatusLabel(isRunning, R.string.tool_title_bash_running, R.string.tool_title_bash_done)
     "read" -> toolStatusLabel(isRunning, R.string.tool_title_read_running, R.string.tool_title_read_done)
@@ -4043,43 +3096,48 @@ private fun agentModePreviewBackdropBrush(): Brush = Brush.linearGradient(
 private fun ComposerActionChip(
     label: String,
     icon: ImageVector,
-    iconTint: Color = Color(0xFF4F8CFF),
+    iconTint: Color = AetherAccent,
     onRemove: () -> Unit,
 ) {
     Row(
         modifier = Modifier
+            .height(30.dp)
             .widthIn(max = 220.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFFE8F1FF))
-            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+            .clip(RoundedCornerShape(999.dp))
+            .background(AetherAccentContainer)
+            .padding(start = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = iconTint,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(15.dp),
         )
         Text(
             text = label,
             modifier = Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-            color = Color(0xFF2E6FD5),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+            ),
+            color = AetherAccent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(20.dp)
+                .clip(CircleShape)
                 .clickable(onClick = onRemove),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = LucideIcons.X,
                 contentDescription = stringResource(R.string.common_remove),
-                tint = Color(0xFF4F8CFF),
-                modifier = Modifier.size(14.dp),
+                tint = AetherAccent,
+                modifier = Modifier.size(13.dp),
             )
         }
     }
@@ -4089,55 +3147,43 @@ private fun ComposerActionChip(
 private fun ComposerPlusMenuRow(
     title: String,
     icon: ImageVector,
-    iconTint: Color,
-    iconContainerColor: Color,
     onClick: () -> Unit,
     selected: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .height(54.dp)
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(iconContainerColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) AetherAccent else AetherOnSurface,
+            modifier = Modifier.size(22.dp),
+        )
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            color = AetherOnSurface,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+            ),
+            color = if (selected) AetherAccent else AetherOnSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(AetherPrimary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = AetherPrimary,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
+            Icon(
+                imageVector = LucideIcons.Check,
+                contentDescription = null,
+                tint = AetherAccent,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

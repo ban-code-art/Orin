@@ -1,718 +1,551 @@
 package com.zhousl.aether.ui
 
-import android.graphics.BitmapFactory
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import com.zhousl.aether.R
-import com.zhousl.aether.data.InstalledSkill
-import com.zhousl.aether.data.AppLanguage
-import com.zhousl.aether.data.AgentModeDisplayState
-import com.zhousl.aether.data.McpServerConfig
-import com.zhousl.aether.data.McpTransportConfig
-import com.zhousl.aether.data.PendingSessionInput
-import com.zhousl.aether.data.ProviderModelOption
+import androidx.compose.ui.unit.sp
 import com.zhousl.aether.data.SessionExecutionState
-import com.zhousl.aether.data.SessionFollowUpMode
-import com.zhousl.aether.data.quickActionLabel
-import com.zhousl.aether.termux.TermuxSetupState
-import com.zhousl.aether.ui.theme.AetherBackground
-import com.zhousl.aether.ui.theme.AetherBackgroundGradientTop
+import com.zhousl.aether.ui.theme.AetherAccent
 import com.zhousl.aether.ui.theme.AetherOnSurface
-import com.zhousl.aether.ui.theme.AetherOnPrimary
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
-import com.zhousl.aether.ui.theme.AetherPrimary
-import com.zhousl.aether.ui.theme.AetherScrim
+import com.zhousl.aether.ui.theme.AetherPlaceholder
 import com.zhousl.aether.ui.theme.AetherSidebarBackground
+import com.zhousl.aether.ui.theme.AetherSidebarControl
 import com.zhousl.aether.ui.theme.AetherSurface
-import com.zhousl.aether.ui.theme.AetherSurfaceHigh
-import com.zhousl.aether.ui.theme.AetherSurfaceHigher
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.delay
-import org.json.JSONObject
+import com.zhousl.aether.ui.theme.AetherTertiary
+import com.zhousl.aether.ui.theme.AetherTextTertiary
 
-private val DrawerOverlayFadeHeight = 18.dp
-
-private fun drawerOverlayBodyGradient(background: Color): Brush = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0.0f to background.copy(alpha = 0.94f),
-        0.20f to background.copy(alpha = 0.86f),
-        0.48f to background.copy(alpha = 0.54f),
-        0.78f to background.copy(alpha = 0.18f),
-        1.0f to Color.Transparent,
-    )
-)
-
-private fun drawerOverlayTailGradient(background: Color): Brush = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0.0f to background.copy(alpha = 0.18f),
-        0.46f to background.copy(alpha = 0.06f),
-        1.0f to Color.Transparent,
-    )
-)
 @Composable
 fun ConversationDrawer(
     sessions: List<ChatSession>,
     selectedSessionId: String,
     sessionExecutionStates: Map<String, SessionExecutionState>,
     unviewedCompletedSessionIds: Set<String>,
+    userDisplayName: String = "",
     onNewChat: () -> Unit,
+    onOpenImageShortcut: () -> Unit = {},
+    onOpenBrowser: () -> Unit = {},
+    onOpenCustomize: () -> Unit = {},
     onSessionSelected: (String) -> Unit,
     onRenameSession: (String, String) -> Unit,
     onExportSession: (ChatSession) -> Unit,
     onDeleteSession: (String) -> Unit,
     onSettingsSelected: () -> Unit,
 ) {
-    AetherConversationDrawer(
-        sessions = sessions.map { session ->
-            SharedConversationSummary(
-                id = session.id,
-                title = session.title,
-                indicator = when {
-                    sessionExecutionStates[session.id]?.isRunning == true ->
-                        SharedConversationIndicator.Working
-                    unviewedCompletedSessionIds.contains(session.id) ->
-                        SharedConversationIndicator.UnviewedComplete
-                    else -> SharedConversationIndicator.None
-                },
-            )
-        },
-        selectedSessionId = selectedSessionId,
-        onNewChat = onNewChat,
-        onSessionSelected = onSessionSelected,
-        onRenameSession = onRenameSession,
-        onExportSession = { sessionId ->
-            sessions.firstOrNull { it.id == sessionId }?.let(onExportSession)
-        },
-        onDeleteSession = onDeleteSession,
-        onSettingsSelected = onSettingsSelected,
-        headerContent = {
-            AetherExtensionSlot(AetherExtensionSlotDrawerHeader)
-        },
-        footerContent = {
-            AetherExtensionSlot(AetherExtensionSlotDrawerFooter)
-        },
-        extraContent = { dismissSearch ->
-            AetherExtensionSlot(AetherExtensionSlotDrawer)
-            AetherExtensionSlot(AetherExtensionSlotDrawerListEnd)
-        },
-    )
-}
-
-@Composable
-private fun LegacyConversationDrawer(
-    sessions: List<ChatSession>,
-    selectedSessionId: String,
-    sessionExecutionStates: Map<String, SessionExecutionState>,
-    unviewedCompletedSessionIds: Set<String>,
-    onNewChat: () -> Unit,
-    onSessionSelected: (String) -> Unit,
-    onRenameSession: (String, String) -> Unit,
-    onExportSession: (ChatSession) -> Unit,
-    onDeleteSession: (String) -> Unit,
-    onSettingsSelected: () -> Unit,
-) {
+    val context = LocalContext.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var overlayHeightPx by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val overlayHeight = with(density) {
-        if (overlayHeightPx > 0) overlayHeightPx.toDp() else 132.dp
-    }
+    var renamingSession by remember { mutableStateOf<ChatSession?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
+
     val filteredSessions = remember(sessions, searchQuery) {
-        val query = searchQuery.trim().lowercase()
-        if (query.isBlank()) {
-            sessions
-        } else {
-            sessions.filter { session -> session.title.lowercase().contains(query) }
+        val q = searchQuery.trim().lowercase()
+        if (q.isBlank()) sessions else sessions.filter { it.title.lowercase().contains(q) }
+    }
+
+    LaunchedEffect(searchExpanded) {
+        if (searchExpanded) {
+            runCatching { searchFocusRequester.requestFocus() }
         }
     }
 
+    renamingSession?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renamingSession = null },
+            title = { Text("重命名对话") },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    singleLine = true,
+                    placeholder = { Text("输入对话标题") },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = renameDraft.trim()
+                        if (trimmed.isNotBlank()) {
+                            onRenameSession(target.id, trimmed)
+                        }
+                        renamingSession = null
+                    },
+                ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingSession = null }) { Text("取消") }
+            },
+        )
+    }
+
+    // ChatGPT mobile drawer: 80% screen width, pure white light / #171717 dark, crisp square right edge
     ModalDrawerSheet(
         modifier = Modifier
             .fillMaxHeight()
-            .widthIn(min = 304.dp, max = 328.dp),
+            .fillMaxWidth(0.80f)
+            .widthIn(min = 284.dp, max = 340.dp),
         drawerContainerColor = AetherSidebarBackground,
-        drawerShape = RoundedCornerShape(topEnd = 30.dp, bottomEnd = 30.dp),
+        drawerTonalElevation = 0.dp,
+        drawerShape = RoundedCornerShape(0.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 18.dp)
+                .background(AetherSidebarBackground),
         ) {
-            if (filteredSessions.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = overlayHeight - DrawerOverlayFadeHeight,
-                            bottom = 96.dp,
-                        )
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (sessions.isEmpty()) {
-                                stringResource(R.string.chat_no_conversations_yet)
-                            } else {
-                                stringResource(R.string.search_no_chats_match)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AetherOnSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                        )
-                        AetherExtensionSlot(AetherExtensionSlotDrawer)
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = overlayHeight - DrawerOverlayFadeHeight,
-                        bottom = 96.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    items(filteredSessions, key = { it.id }) { session ->
-                        DrawerSessionRow(
-                            session = session,
-                            selected = session.id == selectedSessionId,
-                            indicator = when {
-                                sessionExecutionStates[session.id]?.isRunning == true -> DrawerSessionIndicator.Working
-                                unviewedCompletedSessionIds.contains(session.id) -> DrawerSessionIndicator.UnviewedComplete
-                                else -> DrawerSessionIndicator.None
-                            },
-                            onClick = {
-                                searchExpanded = false
-                                searchQuery = ""
-                                onSessionSelected(session.id)
-                            },
-                            onRename = { title -> onRenameSession(session.id, title) },
-                            onExport = { onExportSession(session) },
-                            onDelete = { onDeleteSession(session.id) },
-                        )
-                    }
-                    item(key = "aether-extension-drawer-slot") {
-                        AetherExtensionSlot(
-                            slot = AetherExtensionSlotDrawer,
-                            modifier = Modifier.padding(top = 10.dp),
-                        )
-                    }
-                }
-            }
-
             Column(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth()
-                    .background(drawerOverlayBodyGradient(AetherSidebarBackground))
-                    .onSizeChanged { overlayHeightPx = it.height }
+                    .fillMaxSize()
+                    .statusBarsPadding(),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 18.dp)
-                        .statusBarsPadding()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Aether",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Normal),
-                            color = AetherOnSurface,
-                            modifier = Modifier.padding(start = 6.dp),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            HeaderCircleButton(
+                // Header row: "Aether" left + floating circular search button right (expands into search pill)
+                AnimatedContent(
+                    targetState = searchExpanded,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    label = "drawer_header_search",
+                ) { isSearching ->
+                    if (!isSearching) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .padding(start = 20.dp, end = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Aether",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = AetherOnSurface,
+                            )
+                            AetherCircleButton(
                                 icon = LucideIcons.Search,
-                                contentDescription = stringResource(R.string.common_search),
-                                onClick = {
-                                    if (searchExpanded || searchQuery.isNotBlank()) {
-                                        searchExpanded = false
-                                        searchQuery = ""
-                                    } else {
-                                        searchExpanded = true
+                                contentDescription = "搜索",
+                                onClick = { searchExpanded = true },
+                                size = 44.dp,
+                                iconSize = 21.dp,
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .padding(start = 16.dp, end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(AetherSidebarControl)
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = LucideIcons.Search,
+                                    contentDescription = null,
+                                    tint = AetherOnSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            text = "搜索聊天",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                            color = AetherPlaceholder,
+                                        )
                                     }
-                                },
-                                size = 46.dp,
-                                containerColor = Color.Transparent,
-                            )
-                            HeaderCircleButton(
-                                icon = LucideIcons.Settings,
-                                contentDescription = stringResource(R.string.settings_title),
+                                    BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = { searchQuery = it },
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = 15.sp,
+                                            color = AetherOnSurface,
+                                        ),
+                                        cursorBrush = SolidColor(AetherOnSurface),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(searchFocusRequester),
+                                    )
+                                }
+                                if (searchQuery.isNotEmpty()) {
+                                    Icon(
+                                        imageVector = LucideIcons.X,
+                                        contentDescription = "清除",
+                                        tint = AetherOnSurfaceVariant,
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clickable { searchQuery = "" },
+                                    )
+                                }
+                            }
+                            TextButton(
                                 onClick = {
-                                    searchExpanded = false
                                     searchQuery = ""
-                                    onSettingsSelected()
+                                    searchExpanded = false
                                 },
-                                size = 46.dp,
-                                containerColor = Color.Transparent,
-                            )
+                            ) {
+                                Text(
+                                    text = "取消",
+                                    color = AetherOnSurface,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                )
+                            }
                         }
                     }
-
-                    AnimatedVisibility(visible = searchExpanded || searchQuery.isNotBlank()) {
-                        Column {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            DrawerCompactSearchField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(if (searchExpanded || searchQuery.isNotBlank()) 10.dp else 12.dp))
                 }
 
-                Spacer(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(DrawerOverlayFadeHeight)
-                        .background(drawerOverlayTailGradient(AetherSidebarBackground))
-                )
-            }
-
-            DrawerFloatingChatButton(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 18.dp, bottom = 18.dp),
-                onClick = {
-                    searchExpanded = false
-                    searchQuery = ""
-                    onNewChat()
-                },
-            )
-        }
-    }
-}
-
-private enum class DrawerSessionIndicator {
-    None,
-    Working,
-    UnviewedComplete,
-}
-
-@Composable
-private fun DrawerCompactSearchField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .shadow(12.dp, RoundedCornerShape(24.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-            .clip(RoundedCornerShape(24.dp))
-            .background(AetherSurface)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(
-            imageVector = LucideIcons.Search,
-            contentDescription = null,
-            tint = AetherOnSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (value.isBlank()) {
-                Text(
-                    text = stringResource(R.string.common_search),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AetherOnSurfaceVariant,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = AetherOnSurface),
-                cursorBrush = SolidColor(AetherOnSurface),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DrawerSessionRow(
-    session: ChatSession,
-    selected: Boolean,
-    indicator: DrawerSessionIndicator,
-    onClick: () -> Unit,
-    onRename: (String) -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val newChatTitle = stringResource(R.string.common_new_chat)
-    var menuExpanded by remember { mutableStateOf(false) }
-    var isRenaming by remember { mutableStateOf(false) }
-    var renameFieldHadFocus by remember { mutableStateOf(false) }
-    var renameFocusRequest by remember { mutableIntStateOf(0) }
-    var titleValue by remember(session.id, session.title, newChatTitle) { mutableStateOf(session.title.ifBlank { newChatTitle }) }
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    fun commitRename() {
-        val trimmed = titleValue.trim()
-        if (trimmed.isNotBlank() && trimmed != session.title) {
-            onRename(trimmed)
-        }
-        isRenaming = false
-        keyboardController?.hide()
-    }
-
-    LaunchedEffect(renameFocusRequest, isRenaming) {
-        if (renameFocusRequest > 0 && isRenaming) {
-            delay(260)
-            if (isRenaming) {
-                focusRequester.requestFocus()
-                keyboardController?.show()
-            }
-        }
-    }
-
-    Box {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (selected) AetherSurfaceHigh else Color.Transparent)
-                .then(
-                    if (isRenaming) {
-                        Modifier
-                    } else {
-                        Modifier.combinedClickable(
-                            onClick = {
-                                onClick()
-                            },
-                            onLongClick = { menuExpanded = true },
-                        )
-                    }
-                )
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (isRenaming) {
-                BasicTextField(
-                    value = titleValue,
-                    onValueChange = { titleValue = it },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = AetherOnSurface,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    cursorBrush = SolidColor(AetherOnSurface),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { commitRename() }),
+                // Scrollable nav entries + single "聊天" section matching ChatGPT sidebar
+                LazyColumn(
                     modifier = Modifier
                         .weight(1f)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { state ->
-                            if (state.isFocused) {
-                                renameFieldHadFocus = true
-                            } else if (renameFieldHadFocus && isRenaming) {
-                                commitRename()
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 108.dp),
+                ) {
+                    if (!searchExpanded && searchQuery.isBlank()) {
+                        item(key = "chatgpt-nav-section") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                ChatGptSidebarNavRow(
+                                    icon = LucideIcons.Images,
+                                    label = "图像",
+                                    onClick = onOpenImageShortcut,
+                                )
+                                ChatGptSidebarNavRow(
+                                    icon = LucideIcons.Globe,
+                                    label = "内置浏览器",
+                                    onClick = onOpenBrowser,
+                                )
+                                ChatGptSidebarNavRow(
+                                    icon = LucideIcons.Settings2,
+                                    label = "自定义",
+                                    onClick = onOpenCustomize,
+                                )
+                                ChatGptSidebarNavRow(
+                                    icon = LucideIcons.Folder,
+                                    label = "项目",
+                                    onClick = {
+                                        Toast.makeText(context, "项目空间即将上线", Toast.LENGTH_SHORT).show()
+                                    },
+                                )
+                                ChatGptSidebarNavRow(
+                                    icon = LucideIcons.Shapes,
+                                    label = "查看更多",
+                                    onClick = {
+                                        Toast.makeText(context, "更多能力即将上线", Toast.LENGTH_SHORT).show()
+                                    },
+                                )
                             }
-                        },
-                )
-            } else {
-                Text(
-                    text = session.title.ifBlank { newChatTitle },
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    ),
-                    color = AetherOnSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (indicator != DrawerSessionIndicator.None) {
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (indicator) {
-                                DrawerSessionIndicator.Working -> Color(0xFF22C55E)
-                                DrawerSessionIndicator.UnviewedComplete -> Color(0xFF3B82F6)
-                                DrawerSessionIndicator.None -> Color.Transparent
-                            }
+                        }
+                    }
+
+                    item(key = "section-chats") {
+                        Text(
+                            text = "聊天",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 14.sp,
+                            ),
+                            color = AetherTextTertiary,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
                         )
+                    }
+
+                    if (filteredSessions.isEmpty()) {
+                        item(key = "empty-history") {
+                            Text(
+                                text = if (sessions.isEmpty()) "暂无历史对话" else "未找到匹配的对话",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                color = AetherTextTertiary,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                            )
+                        }
+                    } else {
+                        items(filteredSessions, key = { it.id }) { session ->
+                            ChatGptHistoryRow(
+                                session = session,
+                                selected = session.id == selectedSessionId,
+                                isWorking = sessionExecutionStates[session.id]?.isRunning == true,
+                                hasUnread = unviewedCompletedSessionIds.contains(session.id),
+                                onClick = {
+                                    searchQuery = ""
+                                    searchExpanded = false
+                                    onSessionSelected(session.id)
+                                },
+                                onRename = {
+                                    renameDraft = session.title
+                                    renamingSession = session
+                                },
+                                onExport = { onExportSession(session) },
+                                onDelete = { onDeleteSession(session.id) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Bottom vertical fade mask so scrolled chats melt cleanly behind floating FAB + avatar
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Transparent,
+                                0.5f to AetherSidebarBackground.copy(alpha = 0.85f),
+                                1.0f to AetherSidebarBackground,
+                            ),
+                        ),
+                    ),
+            )
+
+            // Bottom floating controls: blue "聊天" FAB left + circular Avatar (Settings) right
+            val resolvedName = userDisplayName.trim().ifBlank { "Aether" }
+            val initial = resolvedName.firstOrNull()?.uppercase() ?: "A"
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                AetherFab(
+                    icon = LucideIcons.SquarePen,
+                    label = "聊天",
+                    onClick = {
+                        searchQuery = ""
+                        searchExpanded = false
+                        onNewChat()
+                    },
+                )
+                AetherAvatarButton(
+                    initial = initial,
+                    contentDescription = "设置",
+                    onClick = {
+                        searchQuery = ""
+                        searchExpanded = false
+                        onSettingsSelected()
+                    },
                 )
             }
         }
-
-        DrawerSessionActionMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            onRename = {
-                menuExpanded = false
-                titleValue = session.title.ifBlank { newChatTitle }
-                renameFieldHadFocus = false
-                isRenaming = true
-                renameFocusRequest += 1
-            },
-            onExport = {
-                menuExpanded = false
-                onExport()
-            },
-            onDelete = {
-                menuExpanded = false
-                onDelete()
-            },
-        )
     }
 }
 
 @Composable
-private fun DrawerSessionActionMenu(
-    expanded: Boolean,
-    onDismissRequest: () -> Unit,
-    onRename: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val menuVisibility = remember { MutableTransitionState(false) }
-    menuVisibility.targetState = expanded
-    if (!menuVisibility.currentState && !menuVisibility.targetState) return
-
-    Popup(
-        alignment = Alignment.TopEnd,
-        offset = IntOffset(0, 34),
-        onDismissRequest = onDismissRequest,
-        properties = PopupProperties(
-            focusable = true,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-        ),
-    ) {
-        androidx.compose.animation.AnimatedVisibility(
-            visibleState = menuVisibility,
-            enter = fadeIn() + scaleIn(initialScale = 0.92f),
-            exit = fadeOut() + scaleOut(targetScale = 0.96f),
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(min = 188.dp, max = 220.dp)
-                    .shadow(18.dp, RoundedCornerShape(24.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(AetherSurface)
-                    .padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                DrawerSessionActionRow(stringResource(R.string.common_rename), onRename)
-                DrawerSessionActionRow(stringResource(R.string.common_export), onExport)
-                DrawerSessionActionRow(stringResource(R.string.common_delete), onDelete, destructive = true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DrawerSessionActionRow(
+private fun ChatGptSidebarNavRow(
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    destructive: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = AetherOnSurface,
+            modifier = Modifier.size(22.dp),
+        )
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (destructive) Color(0xFFB42318) else AetherOnSurface,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+            ),
+            color = AetherOnSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-private fun pendingInputSummary(
-    pendingInputs: List<PendingSessionInput>,
-): String? {
-    if (pendingInputs.isEmpty()) return null
-    val queuedCount = pendingInputs.count { it.mode == SessionFollowUpMode.Queue }
-    val steerCount = pendingInputs.count { it.mode == SessionFollowUpMode.Steer }
-    return buildList {
-        if (queuedCount > 0) {
-            add("$queuedCount queued")
-        }
-        if (steerCount > 0) {
-            add("$steerCount steer")
-        }
-    }.joinToString(" · ")
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DrawerFloatingChatButton(
-    modifier: Modifier = Modifier,
+private fun ChatGptHistoryRow(
+    session: ChatSession,
+    selected: Boolean,
+    isWorking: Boolean,
+    hasUnread: Boolean,
     onClick: () -> Unit,
+    onRename: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit,
 ) {
-    Row(
-        modifier = modifier
-            .shadow(18.dp, RoundedCornerShape(999.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color(0xFFAD7BF9))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
     ) {
-        Icon(
-            imageVector = LucideIcons.SquarePen,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(17.dp),
-        )
-        Text(
-            text = stringResource(R.string.common_chat),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-            color = Color.White,
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) AetherSidebarControl else Color.Transparent)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { menuExpanded = true },
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = session.title.ifBlank { "新聊天" },
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 16.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                ),
+                color = AetherOnSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (isWorking || hasUnread) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (isWorking) AetherAccent else AetherTertiary),
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = AetherSurface,
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            DropdownMenuItem(
+                text = { Text("重命名") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = LucideIcons.Pencil,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onRename()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("导出 Markdown") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = LucideIcons.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onExport()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("删除", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = LucideIcons.Trash2,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(19.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onDelete()
+                },
+            )
+        }
     }
 }

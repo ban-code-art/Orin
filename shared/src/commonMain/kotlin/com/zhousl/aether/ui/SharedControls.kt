@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.zhousl.aether.ui.theme.AetherFloatingControl
 import com.zhousl.aether.ui.theme.AetherOnSurface
 
 private val HeaderControlHalo = Color(0x18000000)
@@ -32,7 +33,7 @@ fun HeaderCircleButton(
     enabled: Boolean = true,
     size: Dp = 44.dp,
     iconSize: Dp = 22.dp,
-    containerColor: Color = Color.White,
+    containerColor: Color = AetherFloatingControl,
     iconTint: Color = AetherOnSurface,
     showHalo: Boolean = true,
 ) {

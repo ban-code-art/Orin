@@ -59,11 +59,13 @@ internal object ChatMessageEntityMapper {
             responseGroupId = entity.responseGroupId,
             isIncomplete = entity.isIncomplete,
             providerPayloadJson = entity.messageJson,
+            summaryOnly = true,
             displayKind = entity.displayKind.toMessageDisplayKind(),
         )
     }
 
     fun summaryToChatMessage(entity: ChatMessageSummaryEntity): ChatMessage = ChatMessage(
+        summaryOnly = true,
         id = entity.id,
         author = MessageAuthor.entries.firstOrNull { it.name == entity.author } ?: MessageAuthor.Agent,
         text = entity.text,

@@ -7,11 +7,6 @@ on:
     paths:
       - 'app/**'
       - 'shared/**'
-      - 'extensions/**'
-      - 'pi-bridge/**'
-      - 'packages/extension-api/**'
-      - 'third_party/termux/terminal-emulator/**'
-      - 'third_party/termux/terminal-view/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
@@ -36,13 +31,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22.19.0'
-          cache: npm
-          cache-dependency-path: pi-bridge/package-lock.json
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6

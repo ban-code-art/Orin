@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -66,6 +69,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +78,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,29 +112,26 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zhousl.aether.BuildConfig
 import com.zhousl.aether.R
 import com.zhousl.aether.data.AetherPrivacyPolicyUrl
 import com.zhousl.aether.data.AetherWebsiteUrl
-import com.zhousl.aether.data.AgentModeAuthorizationIssue
-import com.zhousl.aether.data.AgentModeAuthorizationMethod
-import com.zhousl.aether.data.AgentModeAuthorizationState
-import com.zhousl.aether.data.AgentModeDisplayState
 import com.zhousl.aether.data.AutomaticModelPurpose
 import com.zhousl.aether.data.AppLanguage
 import com.zhousl.aether.data.AppThemeMode
 import com.zhousl.aether.data.LlmProviderConfig
 import com.zhousl.aether.data.ProviderModelOption
-import com.zhousl.aether.data.RootSetupIssue
-import com.zhousl.aether.data.RootSetupState
 import com.zhousl.aether.data.availableModelOptions
 import com.zhousl.aether.data.availableModels
 import com.zhousl.aether.data.enabledModels
 import com.zhousl.aether.data.findModelOption
 import com.zhousl.aether.data.normalizeLlmInactivityReconnectTimeoutSeconds
-import com.zhousl.aether.data.quickActionLabel
 import com.zhousl.aether.data.resolveAutomaticModelKey
-import com.zhousl.aether.termux.TermuxSetupState
+import com.zhousl.aether.ui.theme.AetherAccent
+import com.zhousl.aether.ui.theme.AetherChevron
+import com.zhousl.aether.ui.theme.AetherDivider
+import com.zhousl.aether.ui.theme.AetherHairline
 import com.zhousl.aether.ui.theme.AetherOnSurface
 import com.zhousl.aether.ui.theme.AetherOnPrimary
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
@@ -139,16 +141,20 @@ import com.zhousl.aether.ui.theme.AetherSettingsBackground
 import com.zhousl.aether.ui.theme.AetherSettingsIcon
 import com.zhousl.aether.ui.theme.AetherSurface
 import com.zhousl.aether.ui.theme.AetherSurfaceHigh
+import com.zhousl.aether.ui.theme.AetherSurfaceVariant
+import com.zhousl.aether.ui.theme.AetherTextTertiary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsCardGroup(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(AetherSurface),
+            .clip(shape)
+            .background(AetherSurface)
+            .border(0.5.dp, AetherHairline, shape),
     ) {
         content()
     }
@@ -156,29 +162,37 @@ fun SettingsCardGroup(content: @Composable () -> Unit) {
 
 @Composable
 fun CardDivider() {
-    Spacer(Modifier.height(4.dp))
+    HorizontalDivider(
+        thickness = 0.5.dp,
+        color = AetherDivider,
+    )
 }
 
 @Composable
 fun SettingsNavRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String = "",
+    trailingValue: String = "",
+    accentHighlight: Boolean = false,
     showChevron: Boolean = true,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val tintColor = if (accentHighlight) AetherAccent else AetherSettingsIcon
     SettingsNavRowContent(
         icon = {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = AetherSettingsIcon,
-                modifier = Modifier.size(24.dp),
+                tint = tintColor,
+                modifier = Modifier.size(22.dp),
             )
         },
         title = title,
         subtitle = subtitle,
+        trailingValue = trailingValue,
+        accentHighlight = accentHighlight,
         showChevron = showChevron,
         enabled = enabled,
         onClick = onClick,
@@ -189,7 +203,8 @@ fun SettingsNavRow(
 fun SettingsNavRow(
     iconPainter: Painter,
     title: String,
-    subtitle: String,
+    subtitle: String = "",
+    trailingValue: String = "",
     showChevron: Boolean = true,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -200,11 +215,36 @@ fun SettingsNavRow(
                 painter = iconPainter,
                 contentDescription = null,
                 tint = AetherSettingsIcon,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(22.dp),
             )
         },
         title = title,
         subtitle = subtitle,
+        trailingValue = trailingValue,
+        accentHighlight = false,
+        showChevron = showChevron,
+        enabled = enabled,
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun SettingsNavRow(
+    leadingContent: @Composable () -> Unit,
+    title: String,
+    subtitle: String = "",
+    trailingValue: String = "",
+    accentHighlight: Boolean = false,
+    showChevron: Boolean = true,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    SettingsNavRowContent(
+        icon = leadingContent,
+        title = title,
+        subtitle = subtitle,
+        trailingValue = trailingValue,
+        accentHighlight = accentHighlight,
         showChevron = showChevron,
         enabled = enabled,
         onClick = onClick,
@@ -216,45 +256,72 @@ private fun SettingsNavRowContent(
     icon: @Composable () -> Unit,
     title: String,
     subtitle: String,
+    trailingValue: String,
+    accentHighlight: Boolean,
     showChevron: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val contentAlpha = if (enabled) 1f else 0.38f
+    val titleColor = if (accentHighlight) AetherAccent else AetherOnSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
+            .heightIn(min = if (subtitle.isNotBlank()) 64.dp else 56.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.alpha(contentAlpha)) { icon() }
-        Spacer(Modifier.width(14.dp))
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .alpha(contentAlpha),
+            contentAlignment = Alignment.Center,
+        ) {
+            icon()
+        }
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = AetherOnSurface.copy(alpha = contentAlpha),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
+                color = titleColor.copy(alpha = contentAlpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            // An empty Text still takes a full line, which pushes a title-only row's title above the
-            // vertically centered icon and chevron.
             if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AetherOnSurfaceVariant.copy(alpha = contentAlpha),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    color = AetherTextTertiary.copy(alpha = contentAlpha),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (showChevron) {
+        if (trailingValue.isNotBlank()) {
             Spacer(Modifier.width(8.dp))
+            Text(
+                text = trailingValue,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                color = AetherTextTertiary.copy(alpha = contentAlpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 136.dp),
+            )
+        }
+        if (showChevron) {
+            Spacer(Modifier.width(6.dp))
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                imageVector = LucideIcons.ChevronRight,
                 contentDescription = null,
-                tint = AetherOnSurfaceVariant.copy(alpha = if (enabled) 0.5f else 0.2f),
-                modifier = Modifier.size(14.dp),
+                tint = AetherChevron.copy(alpha = if (enabled) 1f else 0.35f),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -662,27 +729,36 @@ internal fun SettingsToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    verticalAlignment: Alignment.Vertical = Alignment.Bottom,
+    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val showText = title.isNotBlank() || subtitle.isNotBlank()
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (subtitle.isNotBlank()) 64.dp else 56.dp),
         verticalAlignment = verticalAlignment,
     ) {
         if (showText) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+            ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                    ),
                     color = AetherOnSurface,
                 )
                 if (subtitle.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AetherOnSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        color = AetherTextTertiary,
                     )
                 }
             }
@@ -692,6 +768,14 @@ internal fun SettingsToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = AetherOnPrimary,
+                checkedTrackColor = AetherPrimary,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = AetherSurfaceVariant,
+                uncheckedBorderColor = Color.Transparent,
+            ),
         )
     }
 }
@@ -699,39 +783,44 @@ internal fun SettingsToggleRow(
 @Composable
 internal fun SettingsChoiceRow(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val selectedBackground = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) selectedBackground else AetherSettingsBackground)
+            .heightIn(min = if (subtitle.isNotBlank()) 64.dp else 56.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Normal,
+                ),
                 color = AetherOnSurface,
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = AetherOnSurfaceVariant,
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    color = AetherTextTertiary,
+                )
+            }
         }
         if (selected) {
+            Spacer(Modifier.width(12.dp))
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = LucideIcons.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
+                tint = AetherAccent,
+                modifier = Modifier.size(20.dp),
             )
         }
     }

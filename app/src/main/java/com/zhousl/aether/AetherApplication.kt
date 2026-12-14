@@ -5,39 +5,23 @@ import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.posthog.android.PostHogAndroid
-import com.posthog.android.PostHogAndroidConfig
-import com.zhousl.aether.data.AgentExtensionsRepository
-import com.zhousl.aether.data.AlpineChromeController
-import com.zhousl.aether.data.AgentModeController
-import com.zhousl.aether.data.AgentSkillManager
-import com.zhousl.aether.data.AetherAppExtensionManager
-import com.zhousl.aether.data.AetherModKernel
-import com.zhousl.aether.data.HostedApps
+import com.zhousl.aether.browser.NativeBrowserController
 import com.zhousl.aether.data.AetherDiagnosticLogger
-import com.zhousl.aether.data.AetherToolExecutor
 import com.zhousl.aether.data.ChatRepository
-import com.zhousl.aether.data.PiExtensionManager
-import com.zhousl.aether.data.PiExtensionStateRepository
-import com.zhousl.aether.data.RootSetupController
-import com.zhousl.aether.data.RuntimeWorkspaceFileBridge
 import com.zhousl.aether.data.ChatStateStore
-import com.zhousl.aether.data.ScheduledTask
-import com.zhousl.aether.data.ScheduledTaskManager
-import com.zhousl.aether.data.ScheduledTaskRepository
-import com.zhousl.aether.data.ScheduledTaskScheduler
-import com.zhousl.aether.data.SessionExecutionManager
+import com.zhousl.aether.data.NativeChatOrchestrator
+import com.zhousl.aether.data.PersonaPreferencesRepository
 import com.zhousl.aether.data.SettingsRepository
-import com.zhousl.aether.data.WorkspaceFileBridge
-import com.zhousl.aether.data.pi.PiCompletionClient
-import com.zhousl.aether.data.pi.PiAgentRunner
-import com.zhousl.aether.data.pi.PiKernelBridge
-import com.zhousl.aether.mod.AetherNativeModManager
-import com.zhousl.aether.runtime.AlpineRuntime
-import com.zhousl.aether.runtime.RuntimeRouter
-import com.zhousl.aether.runtime.TermuxRuntime
-import com.zhousl.aether.termux.TermuxBashTool
-import com.zhousl.aether.termux.TermuxRuntimeOperations
+import com.zhousl.aether.document.NativeDocumentEngine
+import com.zhousl.aether.llm.NativeLlmClient
+import com.zhousl.aether.media.MediaGenerationPreferencesRepository
+import com.zhousl.aether.media.NativeMediaGenClient
+import com.zhousl.aether.memory.MemoryRepository
+import com.zhousl.aether.memory.NativeMemoryDatabase
+import com.zhousl.aether.memory.SeamlessMemoryEngine
+import com.zhousl.aether.web.NativeWebSearchEngine
+import com.zhousl.aether.web.WebSearchPreferencesRepository
+import java.io.File
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,43 +37,10 @@ class AetherApplication : Application() {
     val runtime: AetherAppRuntime by lazy(LazyThreadSafetyMode.NONE) {
         AetherAppRuntime(this)
     }
-    @Volatile
-    private var isPostHogInitialized = false
 
     override fun onCreate() {
         super.onCreate()
         runtime.initialize()
-    }
-
-    override fun onTerminate() {
-        runtime.nativeModManager.shutdown()
-        super.onTerminate()
-    }
-
-    fun initializePostHog() {
-        if (isPostHogInitialized || BuildConfig.POSTHOG_API_KEY.isBlank()) return
-        synchronized(this) {
-            if (isPostHogInitialized || BuildConfig.POSTHOG_API_KEY.isBlank()) return
-            val config = PostHogAndroidConfig(
-                apiKey = BuildConfig.POSTHOG_API_KEY,
-                host = BuildConfig.POSTHOG_HOST,
-            ).apply {
-                captureApplicationLifecycleEvents = true
-                captureDeepLinks = true
-                captureScreenViews = true
-                debug = BuildConfig.DEBUG
-                releaseIdentifier = "${BuildConfig.APPLICATION_ID}@${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}"
-                errorTrackingConfig.autoCapture = true
-                errorTrackingConfig.inAppIncludes.addAll(
-                    listOf(
-                        "com.zhousl.aether",
-                        "com.baimoqilin.aether",
-                    ),
-                )
-            }
-            PostHogAndroid.setup(this, config)
-            isPostHogInitialized = true
-        }
     }
 }
 
@@ -106,277 +57,79 @@ class AetherAppRuntime(
                     event = "uncaught_exception",
                     throwable = throwable,
                 )
-            }
+            },
     )
 
     val settingsRepository = SettingsRepository(application)
-    val piExtensionStateRepository = PiExtensionStateRepository(application)
-    val modKernel = AetherModKernel()
-    val sharedDocuments = com.zhousl.aether.data.SharedDocuments(application, modKernel, diagnosticLogger)
-    val hostedApps = HostedApps(application, modKernel, sharedDocuments, diagnosticLogger)
-    val extensionUsageLedger = com.zhousl.aether.data.ExtensionUsageLedger(application)
+    val personaPreferencesRepository = PersonaPreferencesRepository(application)
+    val webSearchPreferencesRepository = WebSearchPreferencesRepository(application)
+    val webSearchEngine = NativeWebSearchEngine()
+    val mediaGenerationPreferencesRepository = MediaGenerationPreferencesRepository(application)
+    val mediaGenClient = NativeMediaGenClient(
+        outputDir = File(application.filesDir, "generated_media"),
+    )
+    val documentEngine = NativeDocumentEngine(
+        context = application,
+        outputDir = File(application.filesDir, "generated_documents"),
+    )
+    val browserController = NativeBrowserController()
+    val memoryDatabase = NativeMemoryDatabase.getInstance(application)
+    val memoryRepository = MemoryRepository(memoryDatabase)
     val chatRepository = ChatRepository(application)
-    val extensionsRepository = AgentExtensionsRepository(application)
-    val scheduledTaskRepository = ScheduledTaskRepository(application)
-    val bashTool = TermuxBashTool(
-        context = application,
-        diagnosticLogger = diagnosticLogger,
-    )
-    val termuxRuntime = TermuxRuntime(bashTool)
-    val alpineRuntime = AlpineRuntime(
-        context = application,
-        diagnosticLogger = diagnosticLogger,
-    )
-    val piKernelBridge = PiKernelBridge(
-        alpineRuntime = alpineRuntime,
-        diagnosticLogger = diagnosticLogger,
-    )
-    val nativeModManager = AetherNativeModManager(
-        context = application,
-        application = application,
-        alpineRuntime = alpineRuntime,
-        piKernelBridge = piKernelBridge,
-        kernel = modKernel,
-        piExtensionStateRepository = piExtensionStateRepository,
-        diagnosticLogger = diagnosticLogger,
-    )
-    val piCompletionClient = PiCompletionClient(
-        bridge = piKernelBridge,
-        settingsRepository = settingsRepository,
-    )
-    val runtimeRouter = RuntimeRouter(
-        termuxRuntime = termuxRuntime,
-        alpineRuntime = alpineRuntime,
-    )
-    val rootSetupController = RootSetupController(context = application)
-    val workspaceFileBridge = WorkspaceFileBridge(
-        context = application,
-        bashTool = bashTool,
-    )
-    val runtimeWorkspaceFileBridge = RuntimeWorkspaceFileBridge(
-        context = application,
-        runtimeRouter = runtimeRouter,
-        alpineRuntime = alpineRuntime,
-        termuxFileBridge = workspaceFileBridge,
-    )
-    val agentModeController = AgentModeController(
-        context = application,
-        bashTool = bashTool,
-        runtimeWorkspaceFileBridge = runtimeWorkspaceFileBridge,
-        diagnosticLogger = diagnosticLogger,
-    )
-    val alpineChromeController = AlpineChromeController(
-        context = application,
-        alpineRuntime = alpineRuntime,
-        diagnosticLogger = diagnosticLogger,
-    )
-    val skillManager = AgentSkillManager(
-        context = application,
-        extensionsRepository = extensionsRepository,
-    )
-    val piExtensionManager = PiExtensionManager(
-        context = application,
-        alpineRuntime = alpineRuntime,
-        piKernelBridge = piKernelBridge,
-        skillManager = skillManager,
-        stateRepository = piExtensionStateRepository,
-    )
-    val aetherAppExtensionManager = AetherAppExtensionManager(
-        bridge = piKernelBridge,
-        scope = appScope,
-        diagnosticLogger = diagnosticLogger,
-        modKernel = modKernel,
-        loadOptionsProvider = piExtensionStateRepository::loadOptions,
-    )
-    val piAgentRunner = PiAgentRunner(
-        bridge = piKernelBridge,
-        settingsRepository = settingsRepository,
-        piExtensionStateRepository = piExtensionStateRepository,
-        appExtensionManager = aetherAppExtensionManager,
-        alpineChromeController = alpineChromeController,
-        termuxRuntimeOperations = TermuxRuntimeOperations(bashTool),
-        diagnosticLogger = diagnosticLogger,
-        toolExecutor = AetherToolExecutor(
-            runtimeRouter = runtimeRouter,
-            agentModeController = agentModeController,
-        ),
-    )
-    val appForegroundTracker = AppForegroundTracker()
-    val notificationController = AetherNotificationController(application)
-    val scheduledTaskScheduler = ScheduledTaskScheduler(
-        context = application,
-        diagnosticLogger = diagnosticLogger,
-    )
-    val scheduledTaskManager = ScheduledTaskManager(
-        repository = scheduledTaskRepository,
-        scheduler = scheduledTaskScheduler,
-    )
     val chatStateStore = ChatStateStore(
         scope = appScope,
         chatRepository = chatRepository,
     )
-    val sessionExecutionManager = SessionExecutionManager(
+    val notificationController = AetherNotificationController(application)
+    val llmClient = NativeLlmClient()
+    val memoryEngine = SeamlessMemoryEngine(
+        repository = memoryRepository,
+        llmClient = llmClient,
+    )
+    val sessionExecutionManager = NativeChatOrchestrator(
         application = application,
         scope = appScope,
-        settingsRepository = settingsRepository,
-        extensionsRepository = extensionsRepository,
         chatStateStore = chatStateStore,
         chatRepository = chatRepository,
-        bashTool = bashTool,
-        runtimeRouter = runtimeRouter,
-        workspaceFileBridge = workspaceFileBridge,
-        rootSetupController = rootSetupController,
-        agentModeController = agentModeController,
-        skillManager = skillManager,
-        piExtensionManager = piExtensionManager,
-        scheduledTaskManager = scheduledTaskManager,
+        settingsRepository = settingsRepository,
+        personaPreferencesRepository = personaPreferencesRepository,
+        webSearchPreferencesRepository = webSearchPreferencesRepository,
+        webSearchEngine = webSearchEngine,
+        mediaGenerationPreferencesRepository = mediaGenerationPreferencesRepository,
+        mediaGenClient = mediaGenClient,
+        documentEngine = documentEngine,
+        browserController = browserController,
+        memoryEngine = memoryEngine,
+        llmClient = llmClient,
         notificationController = notificationController,
-        appForegroundTracker = appForegroundTracker,
         diagnosticLogger = diagnosticLogger,
-        piCompletionClient = piCompletionClient,
-        piKernelBridge = piKernelBridge,
-        piAgentRunner = piAgentRunner,
     )
 
     fun initialize() {
-        if (BuildConfig.SHOWCASE_MODE) {
-            appScope.launch {
-                val current = settingsRepository.settings.first()
-                settingsRepository.replaceImportedSettings(
-                    settings = current.copy(
-                        onboardingSeenVersion = com.zhousl.aether.data.CurrentOnboardingVersion,
-                        onboardingCompletedVersion = com.zhousl.aether.data.CurrentOnboardingVersion,
-                        defaultChatModelKey = "showcase-openai::gpt-6-astra",
-                        modelId = "gpt-6-astra", reasoningEffort = "low",
-                        keepTasksRunningInBackground = false, notifyOnTaskCompletion = false,
-                    ),
-                    providerConfigs = com.zhousl.aether.data.ShowcaseCatalog.providers(),
-                )
-            }
-            return
-        }
-        diagnosticLogger.installUncaughtExceptionHandler()
-        diagnosticLogger.event(
-            category = "app",
-            event = "startup",
-            details = mapOf(
-                "version_name" to BuildConfig.VERSION_NAME,
-                "version_code" to BuildConfig.VERSION_CODE,
-                "debug" to BuildConfig.DEBUG,
-            ),
-        )
         notificationController.ensureChannels()
-        ProcessLifecycleOwner.get().lifecycle.addObserver(appForegroundTracker)
+        AppForegroundTracker.initialize()
         appScope.launch {
-            nativeModManager.initialize()
-        }
-        appScope.launch {
-            alpineRuntime.refreshApkRepositoriesForCurrentNetwork()
-        }
-        appScope.launch {
-            settingsRepository.migrateLegacyProvidersToPi()
-        }
-        appScope.launch {
-            settingsRepository.repairBuiltInSkillSelectionDefaults()
-            skillManager.syncBuiltInSkills().onFailure { throwable ->
-                diagnosticLogger.exception(
-                    category = "skills",
-                    event = "builtin_sync_failed",
-                    throwable = throwable,
-                )
-            }
-        }
-        appScope.launch {
-            if (settingsRepository.settings.first().privacyPolicyAccepted) {
-                initializePostHog()
-            }
-        }
-        appScope.launch {
-            scheduledTaskManager.rescheduleAll()
-        }
-    }
-
-    fun initializePostHog() {
-        application.initializePostHog()
-    }
-
-    fun handleScheduledTaskAlarm(
-        taskId: String,
-        pendingResult: android.content.BroadcastReceiver.PendingResult,
-    ) {
-        diagnosticLogger.event(
-            category = "scheduled_task",
-            event = "alarm_received",
-            details = mapOf("task_id" to taskId),
-        )
-        appScope.launch {
-            try {
-                val task = scheduledTaskManager.markTriggeredAndScheduleNext(taskId)
-                if (task == null) {
-                    diagnosticLogger.event(
-                        category = "scheduled_task",
-                        event = "trigger_missing_task",
-                        level = "warn",
-                        details = mapOf("task_id" to taskId),
-                    )
-                    return@launch
-                }
-                val started = startScheduledTaskFromAlarm(task)
-                diagnosticLogger.event(
-                    category = "scheduled_task",
-                    event = if (started) "trigger_started" else "trigger_skipped",
-                    level = if (started) "info" else "warn",
-                    details = mapOf("task_id" to taskId),
-                )
-            } finally {
-                pendingResult.finish()
-            }
-        }
-    }
-
-    private suspend fun startScheduledTaskFromAlarm(task: ScheduledTask): Boolean {
-        return try {
-            if (settingsRepository.settings.first().keepTasksRunningInBackground) {
-                runCatching {
-                    AetherForegroundService.ensureRunning(application)
-                }.onFailure { throwable ->
-                    diagnosticLogger.exception(
-                        category = "scheduled_task",
-                        event = "foreground_service_start_failed",
-                        throwable = throwable,
-                        details = mapOf("task_id" to task.id),
-                    )
-                }
-            }
-            sessionExecutionManager.startScheduledTask(task)
-        } catch (throwable: Throwable) {
-            diagnosticLogger.exception(
-                category = "scheduled_task",
-                event = "trigger_start_failed",
-                throwable = throwable,
-                details = mapOf("task_id" to task.id),
-            )
-            false
-        }
-    }
-
-    fun rescheduleScheduledTasks(
-        pendingResult: android.content.BroadcastReceiver.PendingResult,
-    ) {
-        appScope.launch {
-            try {
-                scheduledTaskManager.rescheduleAll()
-            } finally {
-                pendingResult.finish()
-            }
+            settingsRepository.initializeLanguageIfNeeded()
+            val settings = settingsRepository.settings.first()
+            AetherLocaleManager.apply(settings.language)
         }
     }
 }
 
-class AppForegroundTracker : DefaultLifecycleObserver {
-    private val _isForeground = MutableStateFlow(false)
-
+object AppForegroundTracker : DefaultLifecycleObserver {
+    @Volatile
+    private var initialized = false
+    private val _isForeground = MutableStateFlow(true)
     val isForeground: StateFlow<Boolean> = _isForeground.asStateFlow()
+
+    fun initialize() {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+            initialized = true
+        }
+    }
 
     override fun onStart(owner: LifecycleOwner) {
         _isForeground.value = true

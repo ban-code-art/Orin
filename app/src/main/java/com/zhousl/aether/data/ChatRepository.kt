@@ -1,5 +1,7 @@
 package com.zhousl.aether.data
 
+import com.zhousl.aether.document.readRevisionRef
+import com.zhousl.aether.document.toRevisionJson
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -137,24 +139,6 @@ class ChatRepository(
     @OptIn(ExperimentalCoroutinesApi::class)
     override val chatState: Flow<PersistedChatState> = flow {
         migrateLegacyChatStateIfNeeded()
-        if (com.zhousl.aether.BuildConfig.SHOWCASE_MODE) {
-            showcaseInitializationMutex.withLock {
-                if (!showcaseInitialized) {
-                    val rows = chatHistoryDao.getSessions()
-                    val demos = AndroidShowcase.sessions().map { demo ->
-                        val selectedModel = rows.firstOrNull { it.id == demo.id }?.selectedModelKey
-                        demo.copy(selectedModelKey = selectedModel?.takeIf(String::isNotBlank) ?: demo.selectedModelKey)
-                    }
-                    val existing = rows.filterNot { ShowcaseCatalog.isSession(it.id) }
-                        .map { row -> row.toChatSession(emptyList()) }
-                    val currentId = chatHistoryDao.getMeta()?.currentSessionId
-                        ?.takeIf { id -> demos.any { it.id == id } }
-                    // Non-demo rows contain metadata only; keep one of the fully loaded demos active.
-                    updateChatState(demos + existing, currentId ?: demos.first().id)
-                    showcaseInitialized = true
-                }
-            }
-        }
         emitAll(
             combine(
                 chatHistoryDao.observeSessions(),
@@ -247,11 +231,12 @@ class ChatRepository(
         )
     }
 
-    suspend fun getSessionWithMessages(sessionId: String): ChatSession? {
+    suspend fun getSessionWithMessages(sessionId: String, fresh: Boolean = false): ChatSession? {
         migrateLegacyChatStateIfNeeded()
         return restoredMessageCacheMutex.withLock {
             database.withTransaction {
                 val session = chatHistoryDao.getSession(sessionId) ?: return@withTransaction null
+                if (fresh) restoredMessageCache.keys.removeAll { it.sessionId == sessionId }
                 val summaries = chatHistoryDao.getMessageSummariesForSession(sessionId)
                 val messages = chatHistoryDao.getMessagesForSummariesSafely(
                     summaries = summaries,
@@ -658,7 +643,8 @@ class ChatRepository(
                     session.id != safeCurrentSessionId &&
                     syncedMessages.isEmpty() &&
                     existingMessageCount > 0
-                if (!isMetadataOnlySnapshot) {
+                // A partial read must never replace the full JSON (including hidden tails) in Room.
+                if (!isMetadataOnlySnapshot && syncedMessages.none { it.summaryOnly }) {
                     val messageEntities = syncedMessages.mapIndexed { index, message ->
                         ChatMessageEntityMapper.toEntity(
                             sessionId = session.id,
@@ -922,7 +908,9 @@ private suspend fun ChatHistoryDao.getMessagesForSummariesSafely(
             sessionId = summary.sessionId,
             position = summary.position,
             message = message,
-        ).also { loadedMessage -> restoredMessageCache[cacheKey] = loadedMessage }
+        ).also { loadedMessage ->
+            if (!message.summaryOnly) restoredMessageCache[cacheKey] = loadedMessage
+        }
     }
 }
 
@@ -1068,7 +1056,6 @@ private fun ChatSessionEntity.toChatSession(
         messageCount = stats?.messageCount ?: orderedMessages.size,
         lastMessageAtMillis = stats?.lastMessageAtMillis ?: orderedMessages.maxOfOrNull { it.createdAtMillis },
         selectedSkillIds = emptyList(),
-        activeSkills = emptyList(),
         activeMcpServerIds = emptyList(),
         agentModeEnabled = agentModeEnabled,
         chromeEnabled = chromeEnabled,
@@ -1108,7 +1095,6 @@ internal fun parseChatSessionsForMigration(rawValue: String): LegacyChatSessions
                             hasCustomTitle = session.optBoolean("hasCustomTitle", false),
                             messages = parseMessages(session.optJSONArrayOrThrow("messages", sessionIndex)),
                             selectedSkillIds = emptyList(),
-                            activeSkills = emptyList(),
                             activeMcpServerIds = emptyList(),
                             agentModeEnabled = session.optBoolean("agentModeEnabled", false),
                             chromeEnabled = session.optBoolean("chromeEnabled", false),
@@ -1180,39 +1166,53 @@ private fun parseMessages(messages: JSONArray?): List<ChatMessage> {
     }
 }
 
-internal fun parseMessage(message: JSONObject, messageIndex: Int): ChatMessage = ChatMessage(
-    id = message.optString("id").ifBlank { "message-$messageIndex" },
-    author = if (message.optString("author") == MessageAuthor.User.name) {
-        MessageAuthor.User
-    } else {
-        MessageAuthor.Agent
-    },
-    text = message.optString("text"),
-    createdAtMillis = message.optLong("createdAtMillis").takeIf { it > 0L }
-        ?: timestampFromMessageId(message.optString("id")),
-    attachments = parseAttachments(message.optJSONArray("attachments")),
-    toolInvocations = parseToolInvocations(message.optJSONArray("toolInvocations")),
-    thoughtDurationMillis = if (message.has("thoughtDurationMillis")) {
-        message.optLong("thoughtDurationMillis")
-    } else {
-        null
-    },
-    reasoningTrace = parseReasoningTrace(message.optJSONObject("reasoningTrace")),
-    branchGroup = parseBranchGroup(message.optJSONObject("branchGroup")),
-    responseGroupId = message.optString("responseGroupId").ifBlank { null },
-    assistantActionsHidden = message.optBoolean("assistantActionsHidden"),
-    isIncomplete = message.optBoolean("isIncomplete"),
-    statusText = message.optString("statusText"),
-    statusDetail = message.optString("statusDetail"),
-    providerPayloadJson = message.optString("providerPayloadJson"),
-    displayKind = parseMessageDisplayKind(message.optString("displayKind")),
-    usageStatistics = parseUsageStatistics(message.optJSONObject("usageStatistics")),
-)
+internal fun parseMessage(message: JSONObject, messageIndex: Int): ChatMessage {
+    val ref = message.readRevisionRef("revisionRef")
+    val rawGroup = message.optJSONObject("branchGroup")
+    val group = parseBranchGroup(rawGroup)
+    val damagedGroup = message.has("branchGroup") && !message.isNull("branchGroup") &&
+        (group == null || rawGroup?.optJSONArray("branches")?.length() != group.branches.size ||
+            rawGroup.optInt("selectedIndex", 0) !in group.branches.indices)
+    return ChatMessage(
+        revisionRef = ref,
+        revisionRefInvalid = message.has("revisionRef") && ref == null,
+        summaryOnly = message.optBoolean("summaryOnly") || damagedGroup,
+        id = message.optString("id").ifBlank { "message-$messageIndex" },
+        author = if (message.optString("author") == MessageAuthor.User.name) {
+            MessageAuthor.User
+        } else {
+            MessageAuthor.Agent
+        },
+        text = message.optString("text"),
+        createdAtMillis = message.optLong("createdAtMillis").takeIf { it > 0L }
+            ?: timestampFromMessageId(message.optString("id")),
+        attachments = parseAttachments(message.optJSONArray("attachments")),
+        toolInvocations = parseToolInvocations(message.optJSONArray("toolInvocations")),
+        thoughtDurationMillis = if (message.has("thoughtDurationMillis")) {
+            message.optLong("thoughtDurationMillis")
+        } else {
+            null
+        },
+        reasoningTrace = parseReasoningTrace(message.optJSONObject("reasoningTrace")),
+        branchGroup = group,
+        responseGroupId = message.optString("responseGroupId").ifBlank { null },
+        assistantActionsHidden = message.optBoolean("assistantActionsHidden"),
+        isIncomplete = message.optBoolean("isIncomplete"),
+        statusText = message.optString("statusText"),
+        statusDetail = message.optString("statusDetail"),
+        providerPayloadJson = message.optString("providerPayloadJson"),
+        displayKind = parseMessageDisplayKind(message.optString("displayKind")),
+        usageStatistics = parseUsageStatistics(message.optJSONObject("usageStatistics")),
+    )
+}
 
 private fun parseMessageDisplayKind(value: String): MessageDisplayKind =
     MessageDisplayKind.entries.firstOrNull { it.name == value } ?: MessageDisplayKind.Standard
 
 internal fun ChatMessage.toJson(): JSONObject = JSONObject().apply {
+    if (summaryOnly) put("summaryOnly", true)
+    if (revisionRefInvalid) put("revisionRef", JSONObject.NULL)
+    else revisionRef?.let { put("revisionRef", it.toRevisionJson()) }
     put("id", id)
     put("author", author.name)
     put("text", text)

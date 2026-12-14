@@ -1,18 +1,60 @@
-所有更改默认同时需要在 iOS 和 Android 生效，且行为需一致。
+# Android 开发协作约定
 
-复盘记录：
+当前规划与改动范围仅限 Android。不得新增其他客户端平台目标或写入其他平台的实施、构建、安装步骤。Kotlin `shared` 代码变更仍须核实 Android `app` 的真实调用路径；共享层编译成功不能代替 Android 应用构建与设备验证。
 
-- 共享 UI 与平台原生 UI 可能同时存在并分别作为实际入口。修改 `shared/src/commonMain` 后，必须确认 Android 的 `app` 和 iOS 的 `iosApp` 是否各自还有同功能实现，并分别检查、编译和安装验证，不能仅凭共享层代码推断两个平台都会生效。
-- Compose 中使用 `Box` 叠加阴影时，`matchParentSize()` 子项不参与父容器尺寸测量。父容器必须至少有一个正常参与测量的内容子项（例如固定高度的 `Row`），否则胶囊、按钮等控件可能宽度变为 0 而完全消失。
-- iOS 真机构建使用命令行时，工程若未配置 `DEVELOPMENT_TEAM` 会在签名阶段失败。应从本机 provisioning profile 或 Xcode 已配置的团队读取 Team ID，并通过本次 `xcodebuild` 的 `DEVELOPMENT_TEAM=<Team ID>` 参数构建；不要把个人本机签名配置写入仓库。
-- 安装完成后，必须用实际连接设备核对包名/Bundle ID 和安装结果；Android 与 iOS 的 application identifier 不一定相同，不能只看构建成功。
-- 搜索文件或代码时，默认始终排除缓存目录、第三方源码目录、构建目录及其他生成文件目录，避免被无用信息淹没；除非明确知道自己需要搜索这些目录。
+## 单代理串行开发
 
-真机安装流程：
+- 禁止使用子代理、委派任务或并行代理。由当前主代理独立完成开发、复审和验证。
+- 并发上限为 1。每次只执行一项任务，等待当前命令或后台任务结束后再启动下一项。Gradle 使用 `--no-parallel --max-workers=1`，不并行运行构建和测试。
+- 若技能或计划建议分派子代理或并行执行，改为由当前主代理按顺序执行。
 
-- Android：先用 `adb devices -l` 确认目标 serial，再执行 `./gradlew :app:assembleDebug --no-daemon` 和 `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk` 直接覆盖安装正式 APK。默认禁止构建或安装 `app-debug-androidTest.apk` 等测试包；以后不需要安装测试包，除非用户明确要求。安装后必须执行 `adb -s <serial> shell pm path com.baimoqilin.aether`，并用 `dumpsys package` 核对版本信息。多设备环境禁止使用不带 `-s` 的 `adb install`。
-- iOS 设备发现优先使用 `xcrun devicectl list devices`；`xctrace list devices` 可能把通过 CoreDevice 可用的设备显示为 Offline。用 `xcrun devicectl device info details --device <CoreDevice ID>` 获取实际 UDID、系统版本和 Developer Mode 状态。
-- Xcode 16 及后续版本的 provisioning profile 可能位于 `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`，不能只检查旧的 `~/Library/MobileDevice/Provisioning Profiles/`。用 `security cms -D -i <profile> | plutil -p -` 核对 Team ID、application identifier、有效期和 `ProvisionedDevices`；证书名称括号中的字符串不是 Team ID，Team ID 应读取 profile 的 `TeamIdentifier` 或 Xcode 的 `IDEProvisioningTeams`。
-- iOS Debug 真机构建使用自动签名：`xcodebuild -project iosApp/Aether.xcodeproj -scheme Aether -configuration Debug -sdk iphoneos -destination 'id=<CoreDevice ID>' -derivedDataPath "$HOME/Library/Developer/Xcode/DerivedData/Aether-device" DEVELOPMENT_TEAM=<Team ID> CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY='Apple Development' build`。Xcode 管理型 profile 不得与 `CODE_SIGN_STYLE=Manual` 混用。Team ID 只通过本次命令传入，不写入项目配置。
-- 不要对同一个 `derivedDataPath` 并发启动多个 `xcodebuild`，否则会触发 `build.db` locked。等待现有构建退出后再继续。
-- iOS 构建成功后执行 `xcrun devicectl device install app --device <CoreDevice ID> <DerivedData>/Build/Products/Debug-iphoneos/Aether.app`，再执行 `xcrun devicectl device info apps --device <CoreDevice ID> --bundle-id com.baimoqilin.aether`，核对 Bundle ID、版本和 build number。
+## 复盘要点
+
+- Android Compose 中用 `Box` 叠加阴影时，`matchParentSize()` 子项不参与父容器尺寸测量。至少安排一个正常参与测量的内容子项（例如固定高度 `Row`），防止胶囊或按钮宽度变为 0。
+- 应用安装后核对 APK manifest application ID、实际设备安装路径和版本；Gradle 变体可能加 application ID 后缀，不能拿基础 ID 猜 Debug 包名。
+- 搜索源码时排除缓存、第三方源码、构建物、生成文件和其他生成目录，除非任务明确要求检查。
+
+## Android 真机验证
+
+1. 执行 `adb devices -l`，明确选定目标 serial。多设备环境每条 adb 命令都使用 `-s <serial>`。
+2. 在仓库根目录执行 `./gradlew :app:assembleDebug --no-daemon`；确认退出码为 0，且 APK 存在于 `app/build/outputs/apk/debug/app-debug.apk`。默认不构建或安装 `app-debug-androidTest.apk`。
+3. 用 `apkanalyzer manifest application-id <APK>` 读取实际 ID。当前 Debug 配置以 `com.baimoqilin.aether.debug` 为预期值；与 APK manifest 不符时停止安装并先查明构建变体。
+4. 执行 `adb -s <serial> install -r <APK>`。安装成功后用读取到的实际 application ID 执行 `adb -s <serial> shell pm path <application-id>` 和 `adb -s <serial> shell dumpsys package <application-id>`，确认路径、版本和 build number。SDK 工具、设备或 ID 核验失败时不宣称设备验证通过。
+5. 安装后启动实际应用，走通本次改动的用户路径并留存脱敏结果。除非用户明确要求，禁止安装 androidTest APK。
+
+---
+
+# Android 工程约定
+
+- Host 与应用：本仓库 Aether Android 应用；现有实现以 Kotlin、Compose、`app` 与 `shared` Android target 为准。
+- Pi/扩展接入：只有在当前生产调用链和依赖版本验证后才能复用，禁止依据旧方案臆造接口。
+- 数据：遵循当前 Room、DataStore 及仓库抽象；不为计划中的功能跳过迁移、来源追踪或既有存储责任。
+- 测试：运行对应 Gradle 任务；不得声称未实际执行的测试通过。
+
+## Development Rules
+1. Read existing source code before making changes.
+2. Never invent Aether or Pi APIs.
+3. Verify API names and types against the installed project version.
+4. Do not modify Aether core unless explicitly approved.
+5. Follow the approved architecture and phased implementation plan.
+6. Do not implement future phases without approval.
+7. Keep business logic independent from UI.
+8. All database operations must go through repositories.
+9. Validate all LLM-generated structured output.
+10. Never store API keys, passwords or authentication tokens in memory.
+11. Preserve memory provenance and change history.
+12. Run relevant tests after every implementation stage.
+13. Do not claim tests passed unless they were actually executed.
+14. Update project documentation when architecture or behavior changes.
+
+## Workflow
+Before implementation:
+- Inspect relevant files.
+- Explain the proposed changes.
+- Identify risks and compatibility concerns.
+
+After implementation:
+- List changed files.
+- Report actual test results.
+- Report unresolved issues.
+- Stop and wait for approval at phase boundaries.

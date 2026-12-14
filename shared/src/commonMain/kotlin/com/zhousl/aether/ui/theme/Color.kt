@@ -16,14 +16,24 @@ data class AetherPalette(
     val surfaceHigh: Color,
     val surfaceHigher: Color,
     val surfaceVariant: Color,
+    val floatingControl: Color,
+    val floatingControlBorder: Color,
     val outline: Color,
     val outlineSoft: Color,
+    val hairline: Color,
+    val divider: Color,
     val onSurface: Color,
     val onSurfaceVariant: Color,
+    val textTertiary: Color,
+    val placeholder: Color,
+    val chevron: Color,
     val primary: Color,
     val onPrimary: Color,
     val primaryContainer: Color,
     val onPrimaryContainer: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val accentContainer: Color,
     val secondary: Color,
     val onSecondary: Color,
     val secondaryContainer: Color,
@@ -32,86 +42,119 @@ data class AetherPalette(
     val error: Color,
     val messageBubble: Color,
     val scrim: Color,
+    val shadowColor: Color,
 )
 
 val LightAetherPalette = AetherPalette(
-    background = Color(0xFFFFFFFF),
-    backgroundGradientTop = Color(0xFFFFFFFF),
-    settingsBackground = Color(0xFFF2F2F7),
-    sidebarBackground = Color(0xFFF9F9F9),
-    sidebarControl = Color(0xFFF3F3F2),
-    settingsIcon = Color(0xFF000000),
+    background = Color(0xFFFCFCFC),
+    backgroundGradientTop = Color(0xFFFCFCFC),
+    settingsBackground = Color(0xFFFCFCFC),
+    sidebarBackground = Color(0xFFFFFFFF),
+    sidebarControl = Color(0xFFF4F4F4),
+    settingsIcon = Color(0xFF0D0D0D),
     surface = Color(0xFFFFFFFF),
-    surfaceHigh = Color(0xFFF3F3F2),
-    surfaceHigher = Color(0xFFECECEC),
+    surfaceHigh = Color(0xFFF4F4F4),
+    surfaceHigher = Color(0xFFEAEAEA),
     surfaceVariant = Color(0xFFE5E5E5),
+    floatingControl = Color(0xFFFFFFFF),
+    floatingControlBorder = Color(0x0D000000),
     outline = Color(0xFFD9D9D9),
-    outlineSoft = Color(0xFFE7E7E7),
-    onSurface = Color(0xFF202123),
-    onSurfaceVariant = Color(0xFF6B6B6B),
-    primary = Color(0xFFAD7BF9),
+    outlineSoft = Color(0xFFECECEC),
+    hairline = Color(0xFFECECEC),
+    divider = Color(0xFFEFEFEF),
+    onSurface = Color(0xFF0D0D0D),
+    onSurfaceVariant = Color(0xFF5D5D5D),
+    textTertiary = Color(0xFF8F8F8F),
+    placeholder = Color(0xFF9D9D9D),
+    chevron = Color(0xFFA7A7A7),
+    primary = Color(0xFF0D0D0D),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF1E5FF),
-    onPrimaryContainer = Color(0xFF4D2F8E),
-    secondary = Color(0xFF4A7B6B),
+    primaryContainer = Color(0xFFF4F4F4),
+    onPrimaryContainer = Color(0xFF0D0D0D),
+    accent = Color(0xFF4D81EE),
+    onAccent = Color(0xFFFFFFFF),
+    accentContainer = Color(0xFFEAF4FE),
+    secondary = Color(0xFF4D81EE),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDDF1E8),
-    onSecondaryContainer = Color(0xFF1E4A3B),
-    tertiary = Color(0xFF9A7DF8),
-    error = Color(0xFFB43E3E),
-    messageBubble = Color(0xFFF0E3FF),
-    scrim = Color(0x22000000),
+    secondaryContainer = Color(0xFFEAF4FE),
+    onSecondaryContainer = Color(0xFF3367D6),
+    tertiary = Color(0xFF10A37F),
+    error = Color(0xFFE5484D),
+    messageBubble = Color(0xFFF4F4F4),
+    scrim = Color(0x80000000),
+    shadowColor = Color(0x1C000000),
 )
 
 val DarkAetherPalette = AetherPalette(
-    background = Color(0xFF151619),
-    backgroundGradientTop = Color(0xFF1B1D22),
-    settingsBackground = Color(0xFF151619),
-    sidebarBackground = Color(0xFF1C1F23),
-    sidebarControl = Color(0xFF24282D),
-    settingsIcon = Color(0xFFF3F1EC),
-    surface = Color(0xFF1C1F23),
-    surfaceHigh = Color(0xFF24282D),
-    surfaceHigher = Color(0xFF2C3036),
-    surfaceVariant = Color(0xFF343941),
-    outline = Color(0xFF4A5059),
-    outlineSoft = Color(0xFF3D424A),
-    onSurface = Color(0xFFF3F1EC),
-    onSurfaceVariant = Color(0xFFB9B4AA),
-    primary = Color(0xFFC0AEFF),
-    onPrimary = Color(0xFF251448),
-    primaryContainer = Color(0xFF3A275F),
-    onPrimaryContainer = Color(0xFFF0E9FF),
-    secondary = Color(0xFF89C8AF),
-    onSecondary = Color(0xFF143126),
-    secondaryContainer = Color(0xFF24483A),
-    onSecondaryContainer = Color(0xFFDDF6EA),
-    tertiary = Color(0xFFD1C2FF),
-    error = Color(0xFFFF8E8E),
-    messageBubble = Color(0xFF32264A),
-    scrim = Color(0x66000000),
+    background = Color(0xFF212121),
+    backgroundGradientTop = Color(0xFF212121),
+    settingsBackground = Color(0xFF212121),
+    sidebarBackground = Color(0xFF171717),
+    sidebarControl = Color(0xFF2F2F2F),
+    settingsIcon = Color(0xFFECECEC),
+    surface = Color(0xFF2B2B2B),
+    surfaceHigh = Color(0xFF2F2F2F),
+    surfaceHigher = Color(0xFF3A3A3A),
+    surfaceVariant = Color(0xFF424242),
+    floatingControl = Color(0xFF2F2F2F),
+    floatingControlBorder = Color(0x1AFFFFFF),
+    outline = Color(0xFF4E4E4E),
+    outlineSoft = Color(0xFF333333),
+    hairline = Color(0x16FFFFFF),
+    divider = Color(0x10FFFFFF),
+    onSurface = Color(0xFFECECEC),
+    onSurfaceVariant = Color(0xFFB4B4B4),
+    textTertiary = Color(0xFF8F8F8F),
+    placeholder = Color(0xFF8F8F8F),
+    chevron = Color(0xFF6B6B6B),
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF0D0D0D),
+    primaryContainer = Color(0xFF2F2F2F),
+    onPrimaryContainer = Color(0xFFECECEC),
+    accent = Color(0xFF5A8DF0),
+    onAccent = Color(0xFFFFFFFF),
+    accentContainer = Color(0xFF1E2A44),
+    secondary = Color(0xFF5A8DF0),
+    onSecondary = Color(0xFF0D0D0D),
+    secondaryContainer = Color(0xFF1E2A44),
+    onSecondaryContainer = Color(0xFFB3DAFF),
+    tertiary = Color(0xFF19C37D),
+    error = Color(0xFFFF6B6B),
+    messageBubble = Color(0xFF2F2F2F),
+    scrim = Color(0x99000000),
+    shadowColor = Color(0x4D000000),
 )
 
 val LightHighContrastAetherPalette = LightAetherPalette.copy(
-    outline = Color(0xFFA39E95),
-    outlineSoft = Color(0xFFBBB6AC),
-    onSurface = Color(0xFF111214),
-    onSurfaceVariant = Color(0xFF514D46),
-    primary = Color(0xFF6545D6),
-    primaryContainer = Color(0xFFE7D5FF),
-    onPrimaryContainer = Color(0xFF35186F),
-    error = Color(0xFFB43E3E),
+    outline = Color(0xFF9E9E9E),
+    outlineSoft = Color(0xFFBDBDBD),
+    hairline = Color(0xFFBDBDBD),
+    divider = Color(0xFFD0D0D0),
+    onSurface = Color(0xFF000000),
+    onSurfaceVariant = Color(0xFF424242),
+    textTertiary = Color(0xFF5D5D5D),
+    placeholder = Color(0xFF5D5D5D),
+    accent = Color(0xFF2F66D6),
+    primary = Color(0xFF000000),
+    primaryContainer = Color(0xFFEDEDED),
+    onPrimaryContainer = Color(0xFF000000),
+    error = Color(0xFFB00020),
 )
 
 val DarkHighContrastAetherPalette = DarkAetherPalette.copy(
-    outline = Color(0xFF777F89),
-    outlineSoft = Color(0xFF656C75),
+    outline = Color(0xFF757575),
+    outlineSoft = Color(0xFF616161),
+    hairline = Color(0x33FFFFFF),
+    divider = Color(0x26FFFFFF),
     onSurface = Color(0xFFFFFFFF),
-    onSurfaceVariant = Color(0xFFD2CCC1),
-    primary = Color(0xFFD5C8FF),
-    primaryContainer = Color(0xFF4C3378),
+    onSurfaceVariant = Color(0xFFD6D6D6),
+    textTertiary = Color(0xFFB4B4B4),
+    placeholder = Color(0xFFB4B4B4),
+    accent = Color(0xFF7CA7F8),
+    primary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF383838),
     onPrimaryContainer = Color(0xFFFFFFFF),
-    error = Color(0xFFFFB0B0),
+    error = Color(0xFFFF8A80),
 )
 
 private var currentPalette by mutableStateOf(LightAetherPalette)
@@ -205,3 +248,36 @@ val AetherMessageBubble: Color
 
 val AetherScrim: Color
     get() = currentPalette.scrim
+
+val AetherFloatingControl: Color
+    get() = currentPalette.floatingControl
+
+val AetherFloatingControlBorder: Color
+    get() = currentPalette.floatingControlBorder
+
+val AetherHairline: Color
+    get() = currentPalette.hairline
+
+val AetherDivider: Color
+    get() = currentPalette.divider
+
+val AetherTextTertiary: Color
+    get() = currentPalette.textTertiary
+
+val AetherPlaceholder: Color
+    get() = currentPalette.placeholder
+
+val AetherChevron: Color
+    get() = currentPalette.chevron
+
+val AetherAccent: Color
+    get() = currentPalette.accent
+
+val AetherOnAccent: Color
+    get() = currentPalette.onAccent
+
+val AetherAccentContainer: Color
+    get() = currentPalette.accentContainer
+
+val AetherShadowColor: Color
+    get() = currentPalette.shadowColor

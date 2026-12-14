@@ -2157,6 +2157,13 @@ private fun ProviderModelListField(
                             checked = enabledModelIds.contains(model),
                             onCheckedChange = { checked -> onToggleModel(model, checked) },
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        ModelBrandIconBadge(
+                            modelId = model,
+                            badgeSize = 24.dp,
+                            iconSize = 16.dp,
+                            cornerRadius = 7.dp,
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = model,

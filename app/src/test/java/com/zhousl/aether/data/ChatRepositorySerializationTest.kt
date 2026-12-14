@@ -8,6 +8,11 @@ import com.zhousl.aether.ui.ChatMessage
 import com.zhousl.aether.ui.ChatSession
 import com.zhousl.aether.ui.ChatToolInvocation
 import com.zhousl.aether.ui.MessageAuthor
+import com.zhousl.aether.document.RevisionRef
+import com.zhousl.aether.ui.RichMessagePayload
+import com.zhousl.aether.ui.RichMessagePayloadCodec
+import com.zhousl.aether.ui.RichWidget
+import com.zhousl.aether.ui.ChatBranchGroup
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -16,6 +21,45 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatRepositorySerializationTest {
+    @Test fun revisionSurvivesEntityBranchAndSessionRoundTrip() {
+        val ref = RevisionRef("S", "m1", "D", 1)
+        val user = ChatMessage("u", MessageAuthor.User, "只改标题", revisionRef = ref)
+        val msg = user.copy(branchGroup = ChatBranchGroup(listOf(listOf(user), listOf(user.copy(id = "u2")))))
+        val restored = ChatMessageEntityMapper.toChatMessage(ChatMessageEntityMapper.toEntity("S", 0, msg), 0)
+        val session = ChatSession("S", "title", "", messages = listOf(restored))
+        val back = parseChatSessions(serializeChatSessions(listOf(session))).single().messages.single()
+        assertEquals(ref, back.revisionRef)
+        assertEquals(ref, back.branchGroup!!.branches.last().first().revisionRef)
+        assertEquals("只改标题", back.text)
+        val card = RichWidget.DocumentArtifact("w", "title", "D", "d.md", "md", "/private/d", "text/markdown",
+            version = 3, previousContent = "v1", basedOn = ref)
+        val raw = RichMessagePayloadCodec.encode(RichMessagePayload(widgets = listOf(card)))
+        assertEquals(card, RichMessagePayloadCodec.decode(raw).widgets.single())
+        assertFalse(user.toJson().toString().contains("/private"))
+    }
+
+    @Test fun corruptBranchMustNotSilentlyReduceTheVersionBound() {
+        val raw = ChatMessage("u", MessageAuthor.User, "readable").toJson()
+            .put("branchGroup", JSONObject().put("branches", JSONArray().put(JSONObject.NULL)))
+        val read = parseMessage(raw, 0)
+        assertEquals("readable", read.text)
+        assertTrue(read.summaryOnly)
+    }
+
+    @Test fun missingAndDamagedReferencesRemainDistinctOnResave() {
+        val legacy = ChatMessage("u", MessageAuthor.User, "原话").toJson()
+        assertFalse(parseMessage(legacy, 0).revisionRefInvalid)
+        val partial = JSONObject().put("sessionId", "S").put("documentId", "D").put("messageId", "m")
+        for (v in listOf(JSONObject.NULL, "bad", JSONObject(), partial, JSONObject(partial.toString()).put("version", 1.5),
+            JSONObject(partial.toString()).put("version", "1"))) {
+            val message = parseMessage(legacy.put("revisionRef", v), 0)
+            val back = parseMessage(message.toJson(), 0)
+            assertEquals("原话", back.text)
+            assertTrue(back.revisionRefInvalid)
+            assertEquals(null, back.revisionRef)
+        }
+    }
+
     @Test
     fun completedSummariesRetainEachRawExcerptAfterSavingAndReloading() {
         val trace = com.zhousl.aether.ui.ReasoningTrace(

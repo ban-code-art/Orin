@@ -6,4 +6,10 @@
     <cache-path
         name="app_updates"
         path="updates/" />
+    <files-path
+        name="generated_media"
+        path="generated_media/" />
+    <files-path
+        name="generated_documents"
+        path="generated_documents/" />
 </paths>

@@ -44,7 +44,7 @@ fun ProviderBrandIconBadge(
 }
 
 @Composable
-internal fun ProviderBrandIcon(
+fun ProviderBrandIcon(
     providerId: String,
     contentDescription: String?,
     modifier: Modifier = Modifier,
@@ -57,7 +57,117 @@ internal fun ProviderBrandIcon(
     )
 }
 
-internal fun providerBrandIconRes(providerId: String): DrawableResource = when (providerId) {
+@Composable
+fun ModelBrandIcon(
+    modelId: String,
+    fallbackProviderId: String = "openai-compatible",
+    contentDescription: String? = modelId,
+    modifier: Modifier = Modifier,
+) {
+    Image(
+        painter = painterResource(modelBrandIconRes(modelId, fallbackProviderId)),
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+    )
+}
+
+@Composable
+fun ModelBrandIconBadge(
+    modelId: String,
+    fallbackProviderId: String = "openai-compatible",
+    modifier: Modifier = Modifier,
+    badgeSize: Dp = 28.dp,
+    iconSize: Dp = 18.dp,
+    cornerRadius: Dp = 8.dp,
+) {
+    Box(
+        modifier = modifier
+            .size(badgeSize)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(Color.White),
+        contentAlignment = Alignment.Center,
+    ) {
+        ModelBrandIcon(
+            modelId = modelId,
+            fallbackProviderId = fallbackProviderId,
+            contentDescription = modelId,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+fun resolveBrandProviderIdForModel(
+    modelId: String,
+    fallbackProviderId: String = "openai-compatible",
+): String {
+    val normalized = modelId.trim().lowercase()
+    val leaf = normalized.substringAfterLast('/')
+    val prefix = normalized.substringBefore('/', "")
+    return when {
+        leaf.startsWith("gpt-") ||
+            leaf.startsWith("chatgpt") ||
+            leaf.startsWith("o1") ||
+            leaf.startsWith("o3") ||
+            leaf.startsWith("o4") ||
+            leaf.startsWith("dall-e") ||
+            leaf.startsWith("sora") ||
+            prefix == "openai" -> "openai"
+
+        leaf.startsWith("claude") || prefix == "anthropic" -> "anthropic"
+
+        leaf.startsWith("gemini") ||
+            leaf.startsWith("gemma") ||
+            leaf.startsWith("imagen") ||
+            leaf.startsWith("veo") ||
+            prefix == "google" -> "google"
+
+        leaf.startsWith("deepseek") || prefix == "deepseek" -> "deepseek"
+
+        leaf.startsWith("grok") || prefix == "x-ai" || prefix == "xai" -> "xai"
+
+        leaf.startsWith("kimi") || leaf.startsWith("moonshot") || prefix == "moonshotai" -> "moonshotai"
+
+        leaf.startsWith("glm") ||
+            leaf.startsWith("cogview") ||
+            leaf.startsWith("cogvideo") ||
+            prefix == "z-ai" ||
+            prefix == "zai" ||
+            prefix == "zhipu" -> "zai"
+
+        leaf.startsWith("minimax") ||
+            leaf.startsWith("abab") ||
+            leaf.startsWith("hailuo") ||
+            leaf.startsWith("video-01") ||
+            prefix == "minimax" -> "minimax"
+
+        leaf.startsWith("mistral") ||
+            leaf.startsWith("mixtral") ||
+            leaf.startsWith("codestral") ||
+            leaf.startsWith("pixtral") ||
+            leaf.startsWith("ministral") ||
+            prefix == "mistralai" -> "mistral"
+
+        leaf.startsWith("mimo") || prefix == "xiaomi" -> "xiaomi"
+
+        leaf.startsWith("ling-") || leaf.startsWith("ring-") || prefix == "ant" -> "ant-ling"
+
+        leaf.startsWith("nova") || leaf.startsWith("amazon") -> "amazon-bedrock"
+
+        leaf.startsWith("nemotron") || prefix == "nvidia" -> "nvidia"
+
+        else -> fallbackProviderId
+    }
+}
+
+fun modelBrandIconRes(
+    modelId: String,
+    fallbackProviderId: String = "openai-compatible",
+): DrawableResource = providerBrandIconRes(
+    resolveBrandProviderIdForModel(modelId, fallbackProviderId),
+)
+
+fun providerBrandIconRes(providerId: String): DrawableResource = when (providerId) {
     "amazon-bedrock" -> Res.drawable.provider_amazon_bedrock
     "ant-ling" -> Res.drawable.provider_ant_ling
     "anthropic" -> Res.drawable.provider_anthropic

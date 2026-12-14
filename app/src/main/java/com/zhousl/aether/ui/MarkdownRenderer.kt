@@ -73,13 +73,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.ViewCompat
-import com.zhousl.aether.AetherApplication
 import com.zhousl.aether.R
-import com.zhousl.aether.data.LocalRuntimeId
-import com.zhousl.aether.data.RuntimeWorkspaceFileBridge
-import com.zhousl.aether.data.WorkspaceFileBridge
-import com.zhousl.aether.data.resolveWorkspaceRuntimeId
-import com.zhousl.aether.termux.TermuxContract
 import com.zhousl.aether.ui.theme.AetherOnSurface
 import com.zhousl.aether.ui.theme.AetherOnSurfaceVariant
 import com.zhousl.aether.ui.theme.AetherOutlineSoft
@@ -541,35 +535,18 @@ private fun MarkdownImageBlock(
     onLinkClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val appRuntime = remember(context) {
-        (context.applicationContext as? AetherApplication)?.runtime
-    }
-    val workspaceFileBridge = remember(context, appRuntime) {
-        appRuntime?.workspaceFileBridge ?: WorkspaceFileBridge(context)
-    }
-    val runtimeWorkspaceFileBridge = appRuntime?.runtimeWorkspaceFileBridge
     val resolvedUrl = remember(image.url) { normalizeMarkdownImageUrl(image.url).orEmpty() }
-    val originalLinkTarget = remember(resolvedUrl, workspaceDirectory) {
-        buildMarkdownImageOriginalLinkTarget(
-            rawUrl = resolvedUrl,
-            workspaceFileBridge = workspaceFileBridge,
-            workspaceDirectory = workspaceDirectory,
-        )
+    val originalLinkTarget = remember(resolvedUrl) {
+        buildMarkdownImageOriginalLinkTarget(rawUrl = resolvedUrl)
     }
     val imageState by produceState(
         initialValue = MarkdownImageLoadResult(),
         key1 = resolvedUrl,
-        key2 = workspaceDirectory,
-        key3 = allowRootImageRead,
     ) {
         value = withContext(Dispatchers.IO) {
             loadMarkdownImage(
                 context = context,
-                workspaceFileBridge = workspaceFileBridge,
-                runtimeWorkspaceFileBridge = runtimeWorkspaceFileBridge,
                 rawUrl = resolvedUrl,
-                workspaceDirectory = workspaceDirectory,
-                allowRootImageRead = allowRootImageRead,
             )
         }
     }
@@ -594,14 +571,43 @@ private fun MarkdownImageBlock(
                     },
                 )
 
-                imageState.bitmap != null -> MarkdownBitmapImageBlock(
-                    bitmap = imageState.bitmap!!,
-                    altText = image.altText,
-                    layout = image.layout,
-                    modifier = widthModifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showPreview = true },
-                )
+                imageState.bitmap != null -> {
+                    val imageDomain = remember(resolvedUrl) {
+                        if (resolvedUrl.startsWith("http://", ignoreCase = true) ||
+                            resolvedUrl.startsWith("https://", ignoreCase = true)
+                        ) {
+                            com.zhousl.aether.web.NativeWebSearchEngine.extractDomain(resolvedUrl)
+                        } else {
+                            ""
+                        }
+                    }
+                    Box(modifier = widthModifier.clip(RoundedCornerShape(12.dp))) {
+                        MarkdownBitmapImageBlock(
+                            bitmap = imageState.bitmap!!,
+                            altText = image.altText,
+                            layout = image.layout,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showPreview = true },
+                        )
+                        if (imageDomain.isNotBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = imageDomain,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 else -> Box(
                     modifier = widthModifier
@@ -2133,15 +2139,9 @@ private fun parseAutoLink(
 
 private suspend fun loadMarkdownImage(
     context: Context,
-    workspaceFileBridge: WorkspaceFileBridge,
-    runtimeWorkspaceFileBridge: RuntimeWorkspaceFileBridge?,
     rawUrl: String,
-    workspaceDirectory: String?,
-    allowRootImageRead: Boolean,
 ): MarkdownImageLoadResult = runCatching {
     val loadPreviewError = context.getString(R.string.markdown_image_error_load_preview)
-    val readDataError = context.getString(R.string.markdown_image_error_read_data)
-    val readWorkspaceError = context.getString(R.string.markdown_image_error_read_workspace)
     val normalizedUrl = normalizeMarkdownImageUrl(rawUrl)
         ?: error(loadPreviewError)
     val imageBinary = when {
@@ -2160,19 +2160,7 @@ private suspend fun loadMarkdownImage(
 
         else -> {
             val localFilePath = parseAssistantLocalFileLink(normalizedUrl)
-            loadWorkspaceImageBinary(
-                context = context,
-                workspaceFileBridge = workspaceFileBridge,
-                runtimeWorkspaceFileBridge = runtimeWorkspaceFileBridge,
-                rawPath = localFilePath ?: normalizedUrl,
-                workingDirectory = workspaceDirectory
-                    ?.trim()
-                    ?.ifBlank { TermuxContract.HomeDirectory }
-                    ?: TermuxContract.HomeDirectory,
-                allowRootImageRead = allowRootImageRead,
-                readDataError = readDataError,
-                readWorkspaceError = readWorkspaceError,
-            ) ?: readLocalMarkdownImage(context, normalizedUrl)
+            readLocalMarkdownImage(context, localFilePath ?: normalizedUrl)
         }
     } ?: error(loadPreviewError)
 
@@ -2184,76 +2172,6 @@ private suspend fun loadMarkdownImage(
 }.getOrElse { throwable ->
     MarkdownImageLoadResult(
         error = throwable.message ?: context.getString(R.string.markdown_image_error_load_preview),
-    )
-}
-
-private suspend fun loadWorkspaceImageBinary(
-    context: Context,
-    workspaceFileBridge: WorkspaceFileBridge,
-    runtimeWorkspaceFileBridge: RuntimeWorkspaceFileBridge?,
-    rawPath: String,
-    workingDirectory: String,
-    allowRootImageRead: Boolean,
-    readDataError: String,
-    readWorkspaceError: String,
-) : MarkdownImageBinary? {
-    val resolvedPath = if (rawPath.startsWith("file://", ignoreCase = true)) {
-        workspaceFileBridge.resolveLinkPath(rawPath)
-    } else {
-        workspaceFileBridge.resolveTermuxPath(
-            path = rawPath,
-            workingDirectory = workingDirectory,
-        )
-    }
-    val localFile = File(resolvedPath)
-    var localReadFailure: Throwable? = null
-    if (localFile.exists() && localFile.isFile) {
-        val localResult = runCatching { readLocalMarkdownImage(context, localFile.absolutePath) }
-        localResult.getOrNull()?.let { return it }
-        localReadFailure = localResult.exceptionOrNull()
-        if (!allowRootImageRead) {
-            error(localReadFailure?.message ?: readDataError)
-        }
-    }
-    val defaultRuntimeId = resolveWorkspaceRuntimeId(
-        path = "",
-        workingDirectory = workingDirectory,
-        defaultRuntimeId = LocalRuntimeId.Termux,
-    )
-    val resolvedRuntimeId = resolveWorkspaceRuntimeId(
-        path = resolvedPath,
-        workingDirectory = workingDirectory,
-        defaultRuntimeId = defaultRuntimeId,
-    )
-    val workspaceResult = runtimeWorkspaceFileBridge?.readWorkspaceFile(
-        path = resolvedPath,
-        workingDirectory = workingDirectory,
-        defaultRuntimeId = defaultRuntimeId,
-        byteLimit = MaxMarkdownImageBytes,
-    ) ?: workspaceFileBridge.readWorkspaceFile(
-        path = resolvedPath,
-        workingDirectory = workingDirectory,
-        byteLimit = MaxMarkdownImageBytes,
-    )
-    val payload = workspaceResult.getOrElse { workspaceThrowable ->
-        if (!allowRootImageRead || resolvedRuntimeId == LocalRuntimeId.Alpine) {
-            error(
-                localReadFailure?.message
-                    ?: workspaceThrowable.message
-                    ?: readWorkspaceError
-            )
-        }
-        workspaceFileBridge.readRootImageFile(
-            path = resolvedPath,
-            workingDirectory = workingDirectory,
-            byteLimit = MaxMarkdownImageBytes,
-        ).getOrElse { rootThrowable ->
-            error(rootThrowable.message ?: workspaceThrowable.message ?: readDataError)
-        }
-    }
-    return MarkdownImageBinary(
-        bytes = payload.bytes,
-        mimeType = workspaceFileBridge.guessMimeType(resolvedPath).ifBlank { null },
     )
 }
 

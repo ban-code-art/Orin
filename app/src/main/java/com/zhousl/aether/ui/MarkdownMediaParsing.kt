@@ -1,7 +1,5 @@
 package com.zhousl.aether.ui
 
-import com.zhousl.aether.data.WorkspaceFileBridge
-import com.zhousl.aether.termux.TermuxContract
 import java.io.File
 import java.net.URLDecoder
 
@@ -19,8 +17,6 @@ internal fun defaultMarkdownMermaidLayout(): MarkdownMediaLayout = MarkdownMedia
 
 internal fun buildMarkdownImageOriginalLinkTarget(
     rawUrl: String,
-    workspaceFileBridge: WorkspaceFileBridge,
-    workspaceDirectory: String?,
 ): String? {
     val normalizedUrl = normalizeMarkdownImageUrl(rawUrl) ?: return null
     return when {
@@ -30,21 +26,7 @@ internal fun buildMarkdownImageOriginalLinkTarget(
         normalizedUrl.startsWith("data:", ignoreCase = true) ||
             normalizedUrl.startsWith("content://", ignoreCase = true) -> null
 
-        else -> {
-            val workingDirectory = workspaceDirectory
-                ?.trim()
-                ?.ifBlank { TermuxContract.HomeDirectory }
-                ?: TermuxContract.HomeDirectory
-            val resolvedPath = if (normalizedUrl.startsWith("file://", ignoreCase = true)) {
-                workspaceFileBridge.resolveLinkPath(normalizedUrl)
-            } else {
-                workspaceFileBridge.resolveTermuxPath(
-                    path = normalizedUrl,
-                    workingDirectory = workingDirectory,
-                )
-            }
-            buildAssistantLocalFileLink(resolvedPath)
-        }
+        else -> buildAssistantLocalFileLink(normalizedUrl.removePrefix("file://"))
     }
 }
 

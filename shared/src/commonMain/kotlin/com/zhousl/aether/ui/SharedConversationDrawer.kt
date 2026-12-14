@@ -231,27 +231,25 @@ fun AetherConversationDrawer(
                             modifier = Modifier.padding(start = 6.dp),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            HeaderCircleButton(
+                            AetherCircleButton(
                                 icon = LucideIcons.Search,
                                 contentDescription = stringResource(Res.string.common_search),
                                 onClick = {
                                     if (searchExpanded || searchQuery.isNotBlank()) dismissSearch()
                                     else searchExpanded = true
                                 },
-                                size = 46.dp,
-                                containerColor = Color.Transparent,
-                                showHalo = false,
+                                size = 44.dp,
+                                iconSize = 21.dp,
                             )
-                            if (showSettings) HeaderCircleButton(
+                            if (showSettings) AetherCircleButton(
                                 icon = LucideIcons.Settings,
                                 contentDescription = stringResource(Res.string.settings_title),
                                 onClick = {
                                     dismissSearch()
                                     onSettingsSelected()
                                 },
-                                size = 46.dp,
-                                containerColor = Color.Transparent,
-                                showHalo = false,
+                                size = 44.dp,
+                                iconSize = 21.dp,
                             )
                         }
                     }
@@ -293,29 +291,18 @@ fun AetherConversationDrawer(
             if (contextUsage != null) Box(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 22.dp, bottom = 28.dp).width(160.dp)) {
                 contextUsage()
             }
-            Row(
+            AetherFab(
+                icon = LucideIcons.SquarePen,
+                label = stringResource(Res.string.common_chat),
+                onClick = {
+                    dismissSearch()
+                    onNewChat()
+                },
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomStart)
                     .navigationBarsPadding()
-                    .padding(end = 18.dp, bottom = 18.dp)
-                    .shadow(18.dp, RoundedCornerShape(999.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color(0xFFAD7BF9))
-                    .clickable {
-                        dismissSearch()
-                        onNewChat()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(LucideIcons.SquarePen, null, tint = Color.White, modifier = Modifier.size(17.dp))
-                Text(
-                    text = stringResource(Res.string.common_chat),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White,
-                )
-            }
+                    .padding(start = 18.dp, bottom = 18.dp),
+            )
         }
     }
 }

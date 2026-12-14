@@ -79,6 +79,8 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -124,6 +126,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -143,10 +146,6 @@ import com.zhousl.aether.ui.theme.AetherSurface
 import com.zhousl.aether.platform.LocalReduceMotion
 import com.zhousl.aether.ui.theme.AetherSurfaceHigh
 import com.zhousl.aether.ui.theme.AetherTertiary
-
-import com.zhousl.aether.termux.TermuxContract
-import com.zhousl.aether.termux.TermuxSetupIssue
-import com.zhousl.aether.termux.TermuxSetupState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -196,6 +195,9 @@ fun ConversationMessageBubble(
     onRedo: () -> Unit,
     onRetry: () -> Unit,
     onSwitchBranch: (Int) -> Unit,
+    onSubmitInteractiveReply: (String) -> Unit = {},
+    onPrefillDraft: (String) -> Unit = {},
+    onRevision: (String, RichWidget.DocumentArtifact) -> Unit = { _, _ -> },
     sessionTotalTokens: Long? = null,
 ) {
     if (message.author == MessageAuthor.User) {
@@ -219,6 +221,9 @@ fun ConversationMessageBubble(
             onCopy = onCopy,
             onRedo = onRedo,
             onDelete = onDelete,
+            onSubmitInteractiveReply = onSubmitInteractiveReply,
+            onPrefillDraft = onPrefillDraft,
+            onRevision = onRevision,
             sessionTotalTokens = sessionTotalTokens,
         )
     }
@@ -251,228 +256,6 @@ fun SurfaceNotice(
             enabled = actionEnabled,
             onClick = onAction,
         )
-    }
-}
-
-@Composable
-fun TermuxSetupNotice(
-    setupState: TermuxSetupState,
-    onRequestPermission: () -> Unit,
-    onOpenAppPermissions: () -> Unit,
-    onOpenTermuxSettings: () -> Unit,
-    onOpenTermux: () -> Unit,
-    onInstallTermux: () -> Unit,
-    onRefresh: () -> Unit,
-    showRefreshAction: Boolean = true,
-    onDismiss: (() -> Unit)? = null,
-) {
-    if (setupState.isReady) return
-    val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
-    val setupCommandCopiedLabel = stringResource(R.string.termux_setup_command_copied)
-
-    fun copyTermuxSetupCommand() {
-        clipboardManager.setText(AnnotatedString(TermuxContract.ExternalAppsSetupCommand))
-        Toast.makeText(
-            context,
-            setupCommandCopiedLabel,
-            Toast.LENGTH_SHORT,
-        ).show()
-    }
-    fun copyTermuxSetupCommandAndOpenTermux() {
-        copyTermuxSetupCommand()
-        onOpenTermux()
-    }
-    val showInactiveTermuxPrompt = setupState.previouslyConfigured &&
-        (setupState.issue == TermuxSetupIssue.DispatchFailed ||
-            setupState.issue == TermuxSetupIssue.ExternalAppsDisabled)
-
-    val title: String
-    val subtitle: String
-
-    when (setupState.issue) {
-        TermuxSetupIssue.NotInstalled -> {
-            title = stringResource(R.string.termux_install_to_enable_bash)
-            subtitle = stringResource(R.string.termux_runs_shell_commands_on_device)
-        }
-
-        TermuxSetupIssue.PermissionMissing -> {
-            title = stringResource(R.string.termux_grant_command_access)
-            subtitle = stringResource(R.string.termux_allow_run_commands_permission)
-        }
-
-        TermuxSetupIssue.ExternalAppsDisabled -> {
-            if (showInactiveTermuxPrompt) {
-                title = stringResource(R.string.termux_not_running_background)
-                subtitle = stringResource(R.string.termux_keep_running_and_refresh)
-            } else {
-                title = stringResource(R.string.termux_enable_external_apps)
-                subtitle = stringResource(R.string.termux_paste_setup_command_and_refresh)
-            }
-        }
-
-        TermuxSetupIssue.DispatchFailed -> {
-            if (showInactiveTermuxPrompt) {
-                title = stringResource(R.string.termux_not_running_background)
-                subtitle = stringResource(R.string.termux_keep_running_and_refresh)
-            } else {
-                title = stringResource(R.string.termux_finish_setup)
-                val fallbackSubtitle = stringResource(R.string.termux_open_once_verify_settings)
-                subtitle = setupState.detail.ifBlank { fallbackSubtitle }
-            }
-        }
-
-        TermuxSetupIssue.Ready -> return
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(24.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-            .clip(RoundedCornerShape(24.dp))
-            .background(AetherSurface.copy(alpha = 0.96f))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(title, style = MaterialTheme.typography.labelLarge, color = AetherOnSurface)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AetherOnSurfaceVariant)
-                if (setupState.detail.isNotBlank() && setupState.detail != subtitle) {
-                    Text(setupState.detail, style = MaterialTheme.typography.bodySmall, color = AetherOnSurfaceVariant)
-                }
-            }
-            if (onDismiss != null) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.common_close),
-                        tint = AetherOnSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            when (setupState.issue) {
-                TermuxSetupIssue.NotInstalled -> {
-                    ActionIconLabel(
-                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                        label = stringResource(R.string.termux_install_termux),
-                        enabled = true,
-                        onClick = onInstallTermux,
-                    )
-                    if (showRefreshAction) {
-                        ActionIconLabel(
-                            icon = Icons.Rounded.Refresh,
-                            label = stringResource(R.string.common_refresh),
-                            enabled = true,
-                            onClick = onRefresh,
-                        )
-                    }
-                }
-
-                TermuxSetupIssue.PermissionMissing -> {
-                    ActionIconLabel(
-                        icon = Icons.Rounded.Settings,
-                        label = stringResource(R.string.termux_grant_access),
-                        enabled = true,
-                        onClick = onRequestPermission,
-                    )
-                    ActionIconLabel(
-                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                        label = stringResource(R.string.termux_app_settings),
-                        enabled = true,
-                        onClick = onOpenAppPermissions,
-                    )
-                }
-
-                TermuxSetupIssue.ExternalAppsDisabled -> {
-                    if (showInactiveTermuxPrompt) {
-                        ActionIconLabel(
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                            label = stringResource(R.string.common_open),
-                            enabled = true,
-                            onClick = onOpenTermux,
-                        )
-                    } else {
-                        ActionIconLabel(
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                            label = stringResource(R.string.termux_copy_and_open_termux),
-                            enabled = true,
-                            onClick = ::copyTermuxSetupCommandAndOpenTermux,
-                        )
-                    }
-                    if (showRefreshAction) {
-                        ActionIconLabel(
-                            icon = Icons.Rounded.Refresh,
-                            label = stringResource(R.string.common_refresh),
-                            enabled = true,
-                            onClick = onRefresh,
-                        )
-                    }
-                }
-
-                TermuxSetupIssue.DispatchFailed -> {
-                    if (showInactiveTermuxPrompt) {
-                        ActionIconLabel(
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                            label = stringResource(R.string.common_open),
-                            enabled = true,
-                            onClick = onOpenTermux,
-                        )
-                    } else {
-                        ActionIconLabel(
-                            icon = Icons.Rounded.ContentCopy,
-                            label = stringResource(R.string.termux_copy_setup_command),
-                            enabled = true,
-                            onClick = ::copyTermuxSetupCommand,
-                        )
-                        ActionIconLabel(
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                            label = stringResource(R.string.termux_open_termux),
-                            enabled = true,
-                            onClick = onOpenTermux,
-                        )
-                        ActionIconLabel(
-                            icon = Icons.Rounded.Settings,
-                            label = stringResource(R.string.termux_settings),
-                            enabled = true,
-                            onClick = onOpenTermuxSettings,
-                        )
-                    }
-                    if (showRefreshAction) {
-                        ActionIconLabel(
-                            icon = Icons.Rounded.Refresh,
-                            label = stringResource(R.string.common_refresh),
-                            enabled = true,
-                            onClick = onRefresh,
-                        )
-                    }
-                }
-
-                TermuxSetupIssue.Ready -> Unit
-            }
-        }
     }
 }
 
@@ -805,18 +588,17 @@ private fun UserTextBubble(
     Box(
         modifier = Modifier
             .widthIn(max = maxWidth)
-            .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = AetherScrim, spotColor = AetherScrim)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(AetherMessageBubble)
             .combinedClickable(
                 onClick = {},
                 onLongClick = onLongPress,
             )
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
             color = AetherOnPrimaryContainer,
         )
     }
@@ -834,6 +616,9 @@ private fun AssistantMessageBlock(
     onCopy: () -> Unit,
     onRedo: () -> Unit,
     onDelete: () -> Unit,
+    onSubmitInteractiveReply: (String) -> Unit = {},
+    onPrefillDraft: (String) -> Unit = {},
+    onRevision: (String, RichWidget.DocumentArtifact) -> Unit = { _, _ -> },
     sessionTotalTokens: Long?,
 ) {
     val shouldFoldWorkBeforeFinalText = message.text.isNotBlank() &&
@@ -915,6 +700,16 @@ private fun AssistantMessageBlock(
                 onLinkClick = onOpenLink,
             )
         }
+        if (message.providerPayloadJson.isNotBlank()) {
+            RichMessageAttachmentsSection(
+                providerPayloadJson = message.providerPayloadJson,
+                interactiveEnabled = actionsEnabled,
+                onOpenLink = onOpenLink,
+                onSubmitInteractiveReply = onSubmitInteractiveReply,
+                onPrefillDraft = onPrefillDraft,
+                onRevision = { onRevision(message.id, it) },
+            )
+        }
         if (message.statusText.isNotBlank()) {
             ReconnectingStatusCard(
                 text = message.statusText,
@@ -990,6 +785,9 @@ fun ConversationAssistantGroupBubble(
     onRedo: () -> Unit,
     onDelete: () -> Unit,
     sessionTotalTokens: Long? = null,
+    onSubmitInteractiveReply: (String) -> Unit = {},
+    onPrefillDraft: (String) -> Unit = {},
+    onRevision: (String, RichWidget.DocumentArtifact) -> Unit = { _, _ -> },
 ) {
     val messages = mergeAdjacentWorkMessages(rawMessages)
     if (messages.isEmpty()) return
@@ -1029,6 +827,16 @@ fun ConversationAssistantGroupBubble(
                         allowRootImageRead = allowRootImageRead,
                         onLinkClick = onOpenLink,
                     )
+                    if (message.providerPayloadJson.isNotBlank()) {
+                        RichMessageAttachmentsSection(
+                            providerPayloadJson = message.providerPayloadJson,
+                            interactiveEnabled = actionsEnabled,
+                            onOpenLink = onOpenLink,
+                            onSubmitInteractiveReply = onSubmitInteractiveReply,
+                            onPrefillDraft = onPrefillDraft,
+                            onRevision = { onRevision(message.id, it) },
+                        )
+                    }
                 }
             if (showActions) {
                 AssistantMessageActions(
@@ -1139,6 +947,16 @@ fun ConversationAssistantGroupBubble(
                 onOpenAttachment = onOpenAttachment,
                 onOpenLink = onOpenLink,
             )
+            if (message.providerPayloadJson.isNotBlank()) {
+                RichMessageAttachmentsSection(
+                    providerPayloadJson = message.providerPayloadJson,
+                    interactiveEnabled = actionsEnabled,
+                    onOpenLink = onOpenLink,
+                    onSubmitInteractiveReply = onSubmitInteractiveReply,
+                    onPrefillDraft = onPrefillDraft,
+                    onRevision = { onRevision(message.id, it) },
+                )
+            }
         }
         if (showActions) {
             AssistantMessageActions(
@@ -1162,6 +980,7 @@ internal fun mergeAdjacentWorkMessages(messages: List<ChatMessage>): List<ChatMe
                 previous.author == MessageAuthor.Agent &&
                 message.author == MessageAuthor.Agent &&
                 previous.text.isBlank() && message.text.isBlank() &&
+                previous.providerPayloadJson.isBlank() && message.providerPayloadJson.isBlank() &&
                 previous.statusText.isBlank() && message.statusText.isBlank() &&
                 previous.attachments.isEmpty() && message.attachments.isEmpty() &&
                 (previous.reasoningTrace != null || previous.toolInvocations.isNotEmpty()) &&
@@ -3155,19 +2974,15 @@ private fun AssistantMessageAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) AetherOnSurfaceVariant else AetherOnSurfaceVariant.copy(alpha = 0.36f),
-            modifier = Modifier.size(14.dp),
-        )
-    }
+    GhostIconKey(
+        icon = icon,
+        contentDescription = contentDescription,
+        enabled = enabled,
+        onClick = onClick,
+        buttonSize = 36.dp,
+        iconSize = 19.dp,
+        tint = AetherOnSurfaceVariant,
+    )
 }
 
 @Composable
@@ -3181,6 +2996,7 @@ private fun AssistantMessageActions(
 ) {
     var showStatistics by rememberSaveable { mutableStateOf(false) }
     var keepStatisticsPopup by remember { mutableStateOf(false) }
+    var moreMenuExpanded by remember { mutableStateOf(false) }
     val statisticsPopupAlpha by animateFloatAsState(
         targetValue = if (showStatistics) 1f else 0f,
         animationSpec = if (showStatistics) {
@@ -3203,7 +3019,10 @@ private fun AssistantMessageActions(
         label = "statistics_popup_scale",
     )
     Box {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             AssistantMessageAction(
                 icon = LucideIcons.Copy,
                 contentDescription = stringResource(R.string.common_copy_reply),
@@ -3216,12 +3035,6 @@ private fun AssistantMessageActions(
                 onClick = onRedo,
             )
             AssistantMessageAction(
-                icon = LucideIcons.Trash2,
-                contentDescription = stringResource(R.string.common_delete_reply),
-                enabled = actionsEnabled,
-                onClick = onDelete,
-            )
-            AssistantMessageAction(
                 icon = LucideIcons.ChartNoAxesColumn,
                 contentDescription = stringResource(R.string.statistics_title),
                 onClick = {
@@ -3229,6 +3042,41 @@ private fun AssistantMessageActions(
                     showStatistics = true
                 },
             )
+            Box {
+                AssistantMessageAction(
+                    icon = LucideIcons.Ellipsis,
+                    contentDescription = "更多操作",
+                    enabled = actionsEnabled,
+                    onClick = { moreMenuExpanded = true },
+                )
+                DropdownMenu(
+                    expanded = moreMenuExpanded,
+                    onDismissRequest = { moreMenuExpanded = false },
+                    containerColor = AetherSurface,
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.common_delete_reply),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = LucideIcons.Trash2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            moreMenuExpanded = false
+                            onDelete()
+                        },
+                    )
+                }
+            }
         }
         if (keepStatisticsPopup || showStatistics) {
             Popup(
@@ -3500,13 +3348,14 @@ private suspend fun readWorkspaceAttachmentBytes(
     byteLimit: Int,
 ): ByteArray? {
     if (attachment.workspacePath.isBlank()) return null
-    val runtime = (context.applicationContext as? AetherApplication)?.runtime ?: return null
-    return runtime.runtimeWorkspaceFileBridge.readWorkspaceFile(
-        path = attachment.workspacePath,
-        workingDirectory = "",
-        defaultRuntimeId = LocalRuntimeId.Alpine,
-        byteLimit = byteLimit,
-    ).getOrNull()?.bytes
+    val file = File(attachment.workspacePath)
+    if (!file.isFile) return null
+    return runCatching {
+        file.inputStream().use { input ->
+            val bytes = input.readBytes()
+            if (bytes.size <= byteLimit) bytes else bytes.copyOf(byteLimit)
+        }
+    }.getOrNull()
 }
 
 private fun decodeInlineAttachmentBitmap(
@@ -3868,8 +3717,6 @@ private fun formatToolInvocationTitleLabel(
     arguments: JSONObject? = parseJsonObject(toolInvocation.argumentsJson),
 ): String {
     val isRunning = isRunningOverride
-    (context.applicationContext as? AetherApplication)?.runtime?.modKernel?.toolTitles
-        ?.titleFor(toolInvocation.toolName, isRunning)?.let { return it }
     return when (toolInvocation.toolName.lowercase()) {
         "bash" -> context.getString(if (isRunning) R.string.tool_title_bash_running else R.string.tool_title_bash_done)
         "read" -> context.getString(if (isRunning) R.string.tool_title_read_running else R.string.tool_title_read_done)
