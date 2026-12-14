@@ -1,3 +1,7 @@
+# Orin Android
+
+This repository contains the Android implementation of Orin, based on Aether. See the [1A build and verification record](docs/android/1A.md) for current functionality, test results and known limitations. The original Aether project description follows for historical reference.
+
 <p align="center">
   <img src="app/src/main/res/drawable-nodpi/aether_mark.png" width="128" height="128" alt="Aether Logo">
 </p>

@@ -1,3 +1,7 @@
+# Orin Android
+
+Orin 基于 Aether 开发，当前范围仅限 Android。功能进度、构建方式和已知问题见 [1A 开发与验证记录](docs/android/1A.md)。下方保留原 Aether 项目介绍，供历史参考。
+
 <p align="center">
   <img src="app/src/main/res/drawable-nodpi/aether_mark.png" width="128" height="128" alt="Aether Logo">
 </p>
