@@ -59,17 +59,21 @@ jobs:
         env:
           NIGHTLY_KEYSTORE_BASE64: ${{ secrets.NIGHTLY_KEYSTORE_BASE64 }}
         run: |
+          if [[ -z "$NIGHTLY_KEYSTORE_BASE64" ]]; then
+            echo "::notice::No Nightly keystore configured. Using the Android debug signing configuration."
+            exit 0
+          fi
           mkdir -p "$RUNNER_TEMP/aether-signing"
           echo "$NIGHTLY_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aether-signing/aether-nightly.jks"
+          echo "NIGHTLY_KEYSTORE_FILE=$RUNNER_TEMP/aether-signing/aether-nightly.jks" >> "$GITHUB_ENV"
 
       - name: Build Nightly APK
         env:
-          NIGHTLY_KEYSTORE_FILE: ${{ runner.temp }}/aether-signing/aether-nightly.jks
           NIGHTLY_KEYSTORE_PASSWORD: ${{ secrets.NIGHTLY_KEYSTORE_PASSWORD }}
           NIGHTLY_KEY_ALIAS: ${{ secrets.NIGHTLY_KEY_ALIAS }}
           NIGHTLY_KEY_PASSWORD: ${{ secrets.NIGHTLY_KEY_PASSWORD }}
           VERSION_NAME: ${{ steps.nightly.outputs.version_name }}
-        run: ./gradlew :app:assembleNightly --stacktrace -Paether.versionName="$VERSION_NAME"
+        run: ./gradlew :app:assembleNightly --stacktrace --no-parallel --max-workers=1 -Paether.versionName="$VERSION_NAME"
 
       - name: Rename Nightly APK
         shell: bash
